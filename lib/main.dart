@@ -1018,6 +1018,7 @@ class Store {
     'target':'',
   };
   static String kalaparCardImageUrl = '';
+  static int kalaparBaseShippingFee = 0;
   static bool kalaparFreeShippingEnabled = true;
   static int kalaparFreeShippingMinSpend = 0;
   static int kalaparFreeShippingMaxSubsidy = 0;
@@ -1194,6 +1195,7 @@ class Store {
           };
         }
         kalaparCardImageUrl = _normalizeImageUrl((d['kalaparCardImageUrl'] ?? kalaparCardImageUrl).toString());
+        kalaparBaseShippingFee = (d['kalaparBaseShippingFee'] as num?)?.toInt() ?? 0;
         kalaparFreeShippingEnabled = d['kalaparFreeShippingEnabled'] != false;
         kalaparFreeShippingMinSpend = (d['kalaparFreeShippingMinSpend'] as num?)?.toInt() ?? 0;
         kalaparFreeShippingMaxSubsidy = (d['kalaparFreeShippingMaxSubsidy'] as num?)?.toInt() ?? 0;
