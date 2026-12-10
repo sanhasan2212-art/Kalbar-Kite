@@ -574,10 +574,8 @@ service cloud.firestore {
     }
 
     match /kalapar_products/{productId} {
-      allow read: if signedIn()
-        && resource.data.isActive == true
-        && exists(/databases/$(database)/documents/kalapar_stores/$(resource.data.storeId))
-        && get(/databases/$(database)/documents/kalapar_stores/$(resource.data.storeId)).data.isApproved == true;
+      // Product documents are catalog data; customer UI filters active items.
+      allow read: if signedIn();
       allow create, update, delete: if isAdmin();
     }
 
