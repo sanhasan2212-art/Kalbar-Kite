@@ -591,7 +591,11 @@ service cloud.firestore {
         || (signedIn() && resource.data.userUid == request.auth.uid
           && request.resource.data.userUid == resource.data.userUid
           && request.resource.data.rating == resource.data.rating
-          && request.resource.data.productId == resource.data.productId);
+          && request.resource.data.productId == resource.data.productId)
+        || (signedIn() && resource.data.ownerUid == request.auth.uid
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['merchantReply', 'merchantReplyAt']));
       allow delete: if isAdmin()
         || (signedIn() && resource.data.userUid == request.auth.uid);
     }
