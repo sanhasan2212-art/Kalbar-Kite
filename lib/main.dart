@@ -7452,6 +7452,33 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
   );
 }
 
+class KalaparFavoritesPage extends StatelessWidget {
+  const KalaparFavoritesPage({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Favorit KALAPAR')),
+    body: StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+      stream: _db.collection('kalapar_products').where('isActive', isEqualTo: true).snapshots(),
+      builder: (context, snap) {
+        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        final docs = snap.data!.docs.where((x) => KalaparCartState.favorites.contains(x.id)).toList();
+        if (docs.isEmpty) return const _KalaparEmpty(message: 'Belum ada menu favorit. Tekan ikon hati pada makanan untuk menyimpannya.');
+        return ListView(padding: const EdgeInsets.all(14), children: docs.map((doc) {
+          final p=doc.data();
+          return Card(child: ListTile(
+            leading: const Icon(Icons.restaurant, color: Color(0xFF167447)),
+            title: Text((p['name']??'Menu').toString()),
+            subtitle: Text('Rp '+((p['price'] as num?)?.toInt()??0).toString()),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => KalaparProductPage(productId:doc.id,product:p))),
+            trailing: IconButton(icon: const Icon(Icons.favorite,color:Colors.red),
+              onPressed: () { KalaparCartState.favorites.remove(doc.id); (context as Element).markNeedsBuild(); }),
+          ));
+        }).toList());
+      },
+    ),
+  );
+}
+
 class KalaparPage extends StatefulWidget {
   const KalaparPage({super.key});
   @override
@@ -7770,6 +7797,8 @@ class KalaparStorePage extends StatelessWidget {
               title: Text((item['name'] ?? 'Menu').toString(), style: const TextStyle(fontWeight: FontWeight.w900)),
               subtitle: Text((item['description'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis),
               trailing: Text(priceLabel, style: const TextStyle(color: Color(0xFF167447), fontWeight: FontWeight.w900)),
+              onTap: () => Navigator.push(context, MaterialPageRoute(
+                builder: (_) => KalaparProductPage(productId: doc.id, product: {...item, 'storeName': name, 'ownerUid': store['ownerUid'] ?? ''}))),
             ));
           }),
         ]);
