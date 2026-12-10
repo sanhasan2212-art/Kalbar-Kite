@@ -7298,7 +7298,7 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
           const SizedBox(height: 24),
           const Text('Pesanan masuk', style: TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
           StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-            stream:_db.collection('kalapar_orders').where('storeId',isEqualTo:_storeId).snapshots(),
+            stream:_db.collection('kalapar_orders').where('storeId',isEqualTo:_storeId).where('ownerUid',isEqualTo:_auth.currentUser?.uid).snapshots(),
             builder:(context,orderSnapshot){
               if(!orderSnapshot.hasData)return const Padding(padding:EdgeInsets.all(12),child:LinearProgressIndicator());
               final orders=orderSnapshot.data!.docs;
@@ -7322,7 +7322,7 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
           const SizedBox(height:24),
           const Text('Ulasan & balasan pelanggan',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
           StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-            stream:_db.collection('kalapar_reviews').where('storeId',isEqualTo:_storeId).snapshots(),
+            stream:_db.collection('kalapar_reviews').where('storeId',isEqualTo:_storeId).where('isHidden',isEqualTo:false).snapshots(),
             builder:(context,reviewSnapshot){
               if(!reviewSnapshot.hasData)return const Padding(padding:EdgeInsets.all(12),child:LinearProgressIndicator());
               final reviews=reviewSnapshot.data!.docs;
@@ -7455,7 +7455,7 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
             const SizedBox(height: 8), Text((p['description'] ?? '').toString()),
             const SizedBox(height: 14),
             StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-              stream: _db.collection('kalapar_reviews').where('productId', isEqualTo: widget.productId).snapshots(),
+              stream: _db.collection('kalapar_reviews').where('productId', isEqualTo: widget.productId).where('isHidden', isEqualTo: false).snapshots(),
               builder: (context, snap) {
                 final rows = (snap.data?.docs ?? []).where((x) => x.data()['isHidden'] != true).toList();
                 final avg = rows.isEmpty ? 0.0 : rows.map((x) => (x.data()['rating'] as num?)?.toDouble() ?? 0).reduce((a,b)=>a+b) / rows.length;
