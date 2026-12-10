@@ -1011,6 +1011,13 @@ class Store {
     appConfigRevision.value++;
   }
   static final randomCards = <Map<String,String>>[];
+  static Map<String,String> randomBanner = <String,String>{
+    'title':'Layanan Publik Kalimantan Barat',
+    'subtitle':'Informasi dan layanan untuk masyarakat.',
+    'imageUrl':'',
+    'target':'',
+  };
+  static String kalaparCardImageUrl = '';
   static final exploreCards = <Map<String,String>>[];
   static final Map<String, Map<String, String>> tourismBanners = <String, Map<String, String>>{
     'alam': {'title': 'Jelajahi Keindahan Alam', 'subtitle': 'Temukan destinasi wisata alam terbaik di sekitarmu.', 'imageUrl': ''},
@@ -1170,6 +1177,16 @@ class Store {
               'icon': (card['icon'] ?? 'compass').toString(),
             }).take(12));
         }
+        final rawRandomBanner = d['randomBanner'];
+        if (rawRandomBanner is Map) {
+          randomBanner = <String,String>{
+            'title': (rawRandomBanner['title'] ?? 'Layanan Publik Kalimantan Barat').toString(),
+            'subtitle': (rawRandomBanner['subtitle'] ?? 'Informasi dan layanan untuk masyarakat.').toString(),
+            'imageUrl': _normalizeImageUrl((rawRandomBanner['imageUrl'] ?? '').toString()),
+            'target': (rawRandomBanner['target'] ?? '').toString(),
+          };
+        }
+        kalaparCardImageUrl = _normalizeImageUrl((d['kalaparCardImageUrl'] ?? kalaparCardImageUrl).toString());
         final rawRandomCards = d['randomCards'];
         if (rawRandomCards is List) {
           randomCards
@@ -6664,6 +6681,7 @@ class RandomPage extends StatelessWidget {
   Widget _imageCard(BuildContext context, {
     required String title,
     required String imageUrl,
+    String? subtitle,
     required IconData icon,
     required VoidCallback onTap,
   }) {
@@ -6741,7 +6759,7 @@ class RandomPage extends StatelessWidget {
                     style: GoogleFonts.fredoka(fontSize: 19, fontWeight: FontWeight.w700,
                       color: Colors.white, shadows: const [Shadow(color: Colors.black54, blurRadius: 8)])),
                   const SizedBox(height: 4),
-                  Text(isQuran ? 'Bacaan dan panduan Islami' : 'Pantun dan budaya Kalimantan Barat',
+                  Text(subtitle ?? (isQuran ? 'Bacaan dan panduan Islami' : 'Pantun dan budaya Kalimantan Barat'),
                     maxLines: 2, overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(fontSize: 11.5, height: 1.35,
                       color: Colors.white.withValues(alpha: .9))),
@@ -6785,21 +6803,72 @@ class RandomPage extends StatelessWidget {
     }
   }
 
+  Widget _serviceBanner(BuildContext context) {
+    final banner = Store.randomBanner;
+    final image = (banner['imageUrl'] ?? '').trim();
+    final title = (banner['title'] ?? 'Layanan Publik Kalimantan Barat').trim();
+    final subtitle = (banner['subtitle'] ?? 'Informasi dan layanan untuk masyarakat.').trim();
+    return Material(
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          final target = Uri.tryParse((banner['target'] ?? '').trim());
+          if (target != null && target.scheme == 'https' && target.host.isNotEmpty) {
+            launchUrl(target, mode: LaunchMode.externalApplication);
+          }
+        },
+        child: SizedBox(
+          height: 132,
+          width: double.infinity,
+          child: Stack(fit: StackFit.expand, children: [
+            if (image.isNotEmpty)
+              CachedNetworkImage(imageUrl: image, fit: BoxFit.cover)
+            else
+              const DecoratedBox(decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [Color(0xFF315A7D), Color(0xFF172E49)]))),
+            const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+              begin: Alignment.centerLeft, end: Alignment.centerRight,
+              colors: [Color(0xD9000000), Color(0x22000000)]))),
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.end, children: [
+                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.fredoka(fontSize: 19, fontWeight: FontWeight.w700,
+                    color: Colors.white, shadows: const [Shadow(color: Colors.black54, blurRadius: 8)])),
+                const SizedBox(height: 4),
+                Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(fontSize: 11.5, color: Colors.white.withValues(alpha: .94))),
+              ]),
+            ),
+            const Positioned(top: 14, right: 15,
+              child: Icon(CupertinoIcons.arrow_up_right, color: Colors.white, size: 21)),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final cards = Store.randomCards.isEmpty
-        ? <Map<String,String>>[
-            {'title':'Islami','action':'quran','imageUrl':''},
-            {'title':'Pantun Kalbar','action':'pantun','imageUrl':''},
-          ]
-        : Store.randomCards.take(8).toList();
+    final configured = Store.randomCards
+        .where((item) => item['action'] != 'kalapar')
+        .take(7).toList();
+    final cards = <Map<String,String>>[
+      {'id':'kalapar','title':'KALAPAR','subtitle':'Lapar? Kite Antar!','imageUrl':Store.kalaparCardImageUrl,
+        'action':'kalapar','target':''},
+      ...configured.isEmpty ? <Map<String,String>>[
+        {'title':'Islami','subtitle':'Bacaan dan panduan Islami','action':'quran','imageUrl':''},
+        {'title':'Pantun Kalbar','subtitle':'Pantun dan budaya Kalimantan Barat','action':'pantun','imageUrl':''},
+      ] : configured,
+    ];
     return BackPage(
       title: 'Lainnya',
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
         children: [
-          _KalaparLaunchCard(onTap: () => Navigator.push(
-            context, MaterialPageRoute(builder: (_) => const KalaparPage()))),
+          _serviceBanner(context),
           const SizedBox(height: 14),
           GridView.count(
             crossAxisCount: 2,
@@ -6808,23 +6877,24 @@ class RandomPage extends StatelessWidget {
             childAspectRatio: 1.02,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            children: [
-              ...cards.asMap().entries.map((entry) {
-                final index = entry.key;
-                final item = entry.value;
-                final title = (item['title'] ?? '').trim().isEmpty
-                    ? (index == 0 ? 'Islami' : index == 1 ? 'Pantun Kalbar' : 'Menu')
-                    : item['title']!.trim();
-                final isQuran = (item['action'] ?? (index == 0 ? 'quran' : '') ) == 'quran';
-                return _imageCard(
-                  context,
-                  title: title,
-                  imageUrl: item['imageUrl'] ?? '',
-                  icon: isQuran ? CupertinoIcons.moon_stars_fill : CupertinoIcons.book,
-                  onTap: () => _openCard(context, item, index),
-                );
-              }),
-            ],
+            children: cards.asMap().entries.map((entry) {
+              final index = entry.key;
+              final item = entry.value;
+              final action = item['action'] ?? '';
+              final title = (item['title'] ?? 'Menu').trim();
+              final isQuran = action == 'quran';
+              final icon = action == 'kalapar'
+                  ? Icons.delivery_dining_rounded
+                  : isQuran ? CupertinoIcons.moon_stars_fill : CupertinoIcons.book;
+              return _imageCard(
+                context,
+                title: title,
+                subtitle: item['subtitle'] ?? (isQuran ? 'Bacaan dan panduan Islami' : 'Pantun dan budaya Kalimantan Barat'),
+                imageUrl: item['imageUrl'] ?? '',
+                icon: icon,
+                onTap: () => _openCard(context, item, index),
+              );
+            }).toList(),
           ),
         ],
       ),
