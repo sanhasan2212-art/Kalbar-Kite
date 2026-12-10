@@ -7567,8 +7567,12 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
   );
 }
 
-class KalaparFavoritesPage extends StatelessWidget {
+class KalaparFavoritesPage extends StatefulWidget {
   const KalaparFavoritesPage({super.key});
+  @override
+  State<KalaparFavoritesPage> createState() => _KalaparFavoritesPageState();
+}
+class _KalaparFavoritesPageState extends State<KalaparFavoritesPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Favorit KALAPAR')),
@@ -7619,6 +7623,11 @@ class _KalaparPageState extends State<KalaparPage> {
           foregroundColor: Colors.white,
           title: const Text('KALAPAR', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .7)),
           actions: [
+            IconButton(
+              tooltip: 'Notifikasi',
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BroadcastNotificationsPage())),
+              icon: const Icon(Icons.notifications_none_rounded),
+            ),
             IconButton(
               tooltip: 'Favorit',
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const KalaparFavoritesPage())),
