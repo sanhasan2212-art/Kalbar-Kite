@@ -186,6 +186,7 @@ if(path==="public-settings"&&method==="GET"){
     randomBanner:data.randomBanner&&typeof data.randomBanner==="object"?{title:String(data.randomBanner.title||""),subtitle:String(data.randomBanner.subtitle||""),imageUrl:String(data.randomBanner.imageUrl||""),target:String(data.randomBanner.target||"")}:{title:"Layanan Publik Kalimantan Barat",subtitle:"Informasi dan layanan untuk masyarakat.",imageUrl:"",target:""},
     kalaparCardImageUrl:String(data.kalaparCardImageUrl||""),
     kalaparFreeShippingEnabled:data.kalaparFreeShippingEnabled!==false,
+    kalaparBaseShippingFee:Number(data.kalaparBaseShippingFee||0),
     kalaparFreeShippingMinSpend:Number(data.kalaparFreeShippingMinSpend||0),
     kalaparFreeShippingMaxSubsidy:Number(data.kalaparFreeShippingMaxSubsidy||0),
     kalaparCategories:Array.isArray(data.kalaparCategories)?data.kalaparCategories.slice(0,20).map(x=>String(x).slice(0,32)):["Nasi & Lauk","Ayam","Seafood","Bakso & Mie","Minuman","Kopi","Jajanan Lokal","Kuliner Kalbar"],
@@ -195,7 +196,7 @@ if(path==="public-settings"&&method==="GET"){
 }
 if(path==="public-settings"&&method==="PATCH"){
   const body=await request.json(),input=body.data||{},updates={};
-  const kalaparOwnerKeys=["kalaparFreeShippingEnabled","kalaparFreeShippingMinSpend","kalaparFreeShippingMaxSubsidy","kalaparCategories","kalaparCardImageUrl"];
+  const kalaparOwnerKeys=["kalaparBaseShippingFee","kalaparFreeShippingEnabled","kalaparFreeShippingMinSpend","kalaparFreeShippingMaxSubsidy","kalaparCategories","kalaparCardImageUrl"];
   if(kalaparOwnerKeys.some(key=>Object.prototype.hasOwnProperty.call(input,key))&&actor.uid!==String(env.KALBAR_OWNER_UID||""))throw Object.assign(Error("Pengaturan KALAPAR hanya dapat diubah owner utama."),{status:403});
   for(const key of ["helpCenterContent","privacyPolicyContent"]){
     if(Object.prototype.hasOwnProperty.call(input,key)){
@@ -274,7 +275,7 @@ if(path==="public-settings"&&method==="PATCH"){
     if(typeof input.kalaparFreeShippingEnabled!=="boolean")throw Object.assign(Error("Status gratis ongkir harus boolean."),{status:400});
     updates.kalaparFreeShippingEnabled=input.kalaparFreeShippingEnabled;
   }
-  for(const key of ["kalaparFreeShippingMinSpend","kalaparFreeShippingMaxSubsidy"]){
+  for(const key of ["kalaparBaseShippingFee","kalaparFreeShippingMinSpend","kalaparFreeShippingMaxSubsidy"]){
     if(Object.prototype.hasOwnProperty.call(input,key)){
       const value=Number(input[key]);
       if(!Number.isSafeInteger(value)||value<0||value>100000000)throw Object.assign(Error("Nilai subsidi ongkir tidak valid."),{status:400});
