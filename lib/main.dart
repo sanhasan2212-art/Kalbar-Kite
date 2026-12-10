@@ -6972,7 +6972,7 @@ class _KalaparPageState extends State<KalaparPage> {
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () => Navigator.push(context, MaterialPageRoute(
-                      builder: (_) => KalaparStorePage(storeId: doc.id, store: data)),
+                      builder: (_) => KalaparStorePage(storeId: doc.id, store: data))),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       SizedBox(height: 142, width: double.infinity,
                         child: image.isEmpty
