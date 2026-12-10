@@ -7505,12 +7505,17 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
     if (_address.text.trim().length < 8) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Alamat pengantaran wajib lengkap.'))); return; }
     if (items.map((x) => x['storeId']).toSet().length != 1) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Checkout satu toko per pesanan.'))); return; }
     final subtotal = items.fold<int>(0, (sum,x) => sum + ((x['price'] as num?)?.toInt() ?? 0) * (x['quantity'] as int? ?? 1));
+    final eligibleForFreeShipping = Store.kalaparFreeShippingEnabled && subtotal >= Store.kalaparFreeShippingMinSpend;
+    final shippingFee = eligibleForFreeShipping
+        ? (Store.kalaparBaseShippingFee - Store.kalaparFreeShippingMaxSubsidy).clamp(0, Store.kalaparBaseShippingFee)
+        : Store.kalaparBaseShippingFee;
+    final total = subtotal + shippingFee;
     setState(() => _sending = true);
     try {
       await _db.collection('kalapar_orders').add({
         'customerUid':user.uid,'ownerUid':items.first['ownerUid'] ?? '',
         'storeId':items.first['storeId'],'storeName':items.first['storeName'] ?? '',
-        'items':items,'subtotal':subtotal,'shippingFee':0,'total':subtotal,
+        'items':items,'subtotal':subtotal,'shippingFee':shippingFee,'total':total,
         'address':_address.text.trim(),'courierNote':_note.text.trim(),
         'paymentMethod':'cod','status':'pending','createdAt':FieldValue.serverTimestamp(),
       });
@@ -7524,7 +7529,12 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
     appBar: AppBar(title: const Text('Keranjang')),
     body: ValueListenableBuilder<List<Map<String,dynamic>>>(valueListenable: KalaparCartState.items,
       builder: (context, items, _) {
-        final total = items.fold<int>(0, (sum,x) => sum + ((x['price'] as num?)?.toInt() ?? 0) * (x['quantity'] as int? ?? 1));
+        final subtotal = items.fold<int>(0, (sum,x) => sum + ((x['price'] as num?)?.toInt() ?? 0) * (x['quantity'] as int? ?? 1));
+        final freeShipping = Store.kalaparFreeShippingEnabled && subtotal >= Store.kalaparFreeShippingMinSpend;
+        final shippingFee = freeShipping
+            ? (Store.kalaparBaseShippingFee - Store.kalaparFreeShippingMaxSubsidy).clamp(0, Store.kalaparBaseShippingFee)
+            : Store.kalaparBaseShippingFee;
+        final total = subtotal + shippingFee;
         return ListView(padding: const EdgeInsets.all(16), children: [
           if (items.isEmpty) const _KalaparEmpty(message: 'Keranjang masih kosong.'),
           ...items.map((x) => Card(child: ListTile(title: Text(x['name'].toString()),
@@ -7539,7 +7549,14 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
             TextField(controller: _address, maxLines: 2, decoration: const InputDecoration(hintText: 'Alamat lengkap', border: OutlineInputBorder())),
             const SizedBox(height: 12), const Text('Catatan untuk Kurir'),
             TextField(controller: _note, decoration: const InputDecoration(hintText: 'Opsional', border: OutlineInputBorder())),
+            ListTile(
+              leading: const Icon(Icons.local_shipping_outlined),
+              title: Text(freeShipping ? 'Subsidi ongkir owner aktif' : 'Biaya pengantaran'),
+              subtitle: Text(freeShipping ? 'Berlaku karena minimum belanja terpenuhi.' : 'Ongkir dasar dari pengaturan owner.'),
+              trailing: Text('Rp ' + shippingFee.toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
+            ),
             const ListTile(leading: Icon(Icons.account_balance_wallet_outlined), title: Text('Tunai (Bayar di Tempat)')),
+            Text('Subtotal: Rp ' + subtotal.toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
             Text('Total Pembayaran: Rp ' + total.toString(), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
             SizedBox(width: double.infinity, child: FilledButton(
               onPressed: _sending ? null : () => _checkout(items),
