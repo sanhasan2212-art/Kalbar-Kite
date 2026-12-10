@@ -568,6 +568,65 @@ service cloud.firestore {
     // KALAPAR catalog: only approved stores and active products are exposed
     // by the customer app. Catalog writes stay admin-only until merchant
     // onboarding and ownership verification are deployed.
+    // KALAPAR owner-managed ads, vouchers, reviews, orders and complaints.
+    match /kalapar_promos/{promoId} {
+      allow read: if signedIn() && resource.data.isActive == true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /kalapar_vouchers/{voucherId} {
+      allow read: if signedIn() && resource.data.isActive == true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /kalapar_reviews/{reviewId} {
+      allow read: if signedIn() && (resource.data.isHidden != true || isAdmin()
+        || resource.data.ownerUid == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.userUid == request.auth.uid
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5;
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.userUid == request.auth.uid
+          && request.resource.data.userUid == resource.data.userUid
+          && request.resource.data.rating == resource.data.rating
+          && request.resource.data.productId == resource.data.productId);
+      allow delete: if isAdmin()
+        || (signedIn() && resource.data.userUid == request.auth.uid);
+    }
+
+    match /kalapar_orders/{orderId} {
+      allow create: if signedIn()
+        && request.resource.data.customerUid == request.auth.uid
+        && request.resource.data.status == 'pending';
+      allow read: if signedIn()
+        && (resource.data.customerUid == request.auth.uid
+          || resource.data.ownerUid == request.auth.uid
+          || resource.data.courierUid == request.auth.uid
+          || isAdmin());
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.ownerUid == request.auth.uid
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.customerUid == resource.data.customerUid)
+        || (signedIn() && resource.data.courierUid == request.auth.uid
+          && request.resource.data.courierUid == resource.data.courierUid
+          && request.resource.data.customerUid == resource.data.customerUid);
+      allow delete: if isAdmin();
+    }
+
+    match /kalapar_complaints/{complaintId} {
+      allow create: if signedIn()
+        && request.resource.data.userUid == request.auth.uid;
+      allow read: if isAdmin()
+        || (signedIn() && (resource.data.userUid == request.auth.uid
+          || resource.data.ownerUid == request.auth.uid));
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.ownerUid == request.auth.uid
+          && request.resource.data.ownerUid == resource.data.ownerUid);
+      allow delete: if isAdmin();
+    }
+
     match /kalapar_store_applications/{applicationId} {
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
