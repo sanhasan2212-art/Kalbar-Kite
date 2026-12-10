@@ -6858,10 +6858,10 @@ class RandomPage extends StatelessWidget {
     final cards = <Map<String,String>>[
       {'id':'kalapar','title':'KALAPAR','subtitle':'Lapar? Kite Antar!','imageUrl':Store.kalaparCardImageUrl,
         'action':'kalapar','target':''},
-      ...configured.isEmpty ? <Map<String,String>>[
+      ...(configured.isEmpty ? <Map<String,String>>[
         {'title':'Islami','subtitle':'Bacaan dan panduan Islami','action':'quran','imageUrl':''},
         {'title':'Pantun Kalbar','subtitle':'Pantun dan budaya Kalimantan Barat','action':'pantun','imageUrl':''},
-      ] : configured,
+      ] : configured),
     ];
     return BackPage(
       title: 'Lainnya',
