@@ -7177,6 +7177,7 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
     final description = TextEditingController(text: product?.data()?['description']?.toString() ?? '');
     final price = TextEditingController(text: product?.data()?['price']?.toString() ?? '');
     final category = TextEditingController(text: product?.data()?['category']?.toString() ?? '');
+    final imageUrl = TextEditingController(text: product?.data()?['imageUrl']?.toString() ?? '');
     final stock = TextEditingController(text: product?.data()?['stock']?.toString() ?? '0');
     final discount = TextEditingController(text: product?.data()?['discountPercent']?.toString() ?? '0');
     final user = _auth.currentUser;
@@ -7190,6 +7191,8 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
         TextFormField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Harga (Rupiah)'),
           validator: (v) => (int.tryParse(v ?? '') ?? 0) <= 0 ? 'Harga harus lebih dari nol.' : null),
         TextFormField(controller: category, decoration: const InputDecoration(labelText: 'Kategori')),
+        TextFormField(controller: imageUrl, keyboardType: TextInputType.url,
+          decoration: const InputDecoration(labelText: 'URL foto produk (HTTPS)')),
         TextFormField(controller: stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Stok'),
           validator: (v) => (int.tryParse(v ?? '') ?? -1) < 0 ? 'Stok tidak valid.' : null),
         TextFormField(controller: discount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Diskon toko (%) · 0–90'),
@@ -7202,7 +7205,8 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
           try {
             final data = {'storeId':_storeId,'ownerUid':user.uid,'name':name.text.trim(),
               'description':description.text.trim(),'price':int.parse(price.text),
-              'category':category.text.trim(),'stock':int.parse(stock.text),
+              'category':category.text.trim(),'imageUrl':imageUrl.text.trim(),
+              'stock':int.parse(stock.text),
               'discountPercent':int.parse(discount.text),'isActive':true,
               'updatedAt':FieldValue.serverTimestamp()};
             if (product == null) {
@@ -7217,7 +7221,7 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
         }, child: const Text('Simpan')),
       ],
     ));
-    name.dispose(); description.dispose(); price.dispose(); category.dispose(); stock.dispose(); discount.dispose();
+    name.dispose(); description.dispose(); price.dispose(); category.dispose(); imageUrl.dispose(); stock.dispose(); discount.dispose();
     if (saved == true && mounted) setState(() {});
   }
 
