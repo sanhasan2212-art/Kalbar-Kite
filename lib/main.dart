@@ -7178,6 +7178,7 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
     final price = TextEditingController(text: product?.data()?['price']?.toString() ?? '');
     final category = TextEditingController(text: product?.data()?['category']?.toString() ?? '');
     final stock = TextEditingController(text: product?.data()?['stock']?.toString() ?? '0');
+    final discount = TextEditingController(text: product?.data()?['discountPercent']?.toString() ?? '0');
     final user = _auth.currentUser;
     if (user == null) return;
     final saved = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
@@ -7191,6 +7192,8 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
         TextFormField(controller: category, decoration: const InputDecoration(labelText: 'Kategori')),
         TextFormField(controller: stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Stok'),
           validator: (v) => (int.tryParse(v ?? '') ?? -1) < 0 ? 'Stok tidak valid.' : null),
+        TextFormField(controller: discount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Diskon toko (%) · 0–90'),
+          validator: (v) { final n=int.tryParse(v ?? '') ?? -1; return n < 0 || n > 90 ? 'Diskon harus 0 sampai 90%.' : null; }),
       ]))),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Batal')),
@@ -7199,7 +7202,8 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
           try {
             final data = {'storeId':_storeId,'ownerUid':user.uid,'name':name.text.trim(),
               'description':description.text.trim(),'price':int.parse(price.text),
-              'category':category.text.trim(),'stock':int.parse(stock.text),'isActive':true,
+              'category':category.text.trim(),'stock':int.parse(stock.text),
+              'discountPercent':int.parse(discount.text),'isActive':true,
               'updatedAt':FieldValue.serverTimestamp()};
             if (product == null) {
               await _db.collection('kalapar_products').add({...data,'createdAt':FieldValue.serverTimestamp()});
@@ -7213,8 +7217,28 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
         }, child: const Text('Simpan')),
       ],
     ));
-    name.dispose(); description.dispose(); price.dispose(); category.dispose(); stock.dispose();
+    name.dispose(); description.dispose(); price.dispose(); category.dispose(); stock.dispose(); discount.dispose();
     if (saved == true && mounted) setState(() {});
+  }
+
+  Future<void> _replyToReview(DocumentSnapshot<Map<String,dynamic>> review) async {
+    final controller = TextEditingController(text: review.data()?['merchantReply']?.toString() ?? '');
+    final reply = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Balas ulasan pelanggan'),
+      content: TextField(controller: controller, maxLines: 4, maxLength: 500,
+        decoration: const InputDecoration(hintText: 'Tulis balasan toko...')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Kirim balasan')),
+      ],
+    ));
+    if (reply == null || reply.isEmpty) { controller.dispose(); return; }
+    try {
+      await review.reference.update({'merchantReply':reply,'merchantReplyAt':FieldValue.serverTimestamp()});
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Balasan ulasan terkirim.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal membalas: $e')));
+    } finally { controller.dispose(); }
   }
 
   @override
@@ -7262,6 +7286,74 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
                     PopupMenuItem(value:'toggle',child:Text('Aktif / nonaktif')),
                     PopupMenuItem(value:'delete',child:Text('Hapus')),
                   ]),
+                ));
+              }).toList());
+            }),
+          const SizedBox(height: 24),
+          const Text('Pesanan masuk', style: TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
+          StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+            stream:_db.collection('kalapar_orders').where('storeId',isEqualTo:_storeId).snapshots(),
+            builder:(context,orderSnapshot){
+              if(!orderSnapshot.hasData)return const Padding(padding:EdgeInsets.all(12),child:LinearProgressIndicator());
+              final orders=orderSnapshot.data!.docs;
+              if(orders.isEmpty)return const Padding(padding:EdgeInsets.all(12),child:Text('Belum ada pesanan masuk.'));
+              return Column(children:orders.map((doc){
+                final order=doc.data(); final status=(order['status']??'pending').toString();
+                return Card(child:ListTile(
+                  title:Text('Pesanan · Rp ${order['total']??order['subtotal']??0}',style:const TextStyle(fontWeight:FontWeight.w900)),
+                  subtitle:Text('${order['address']??''}\nStatus: $status'),
+                  isThreeLine:true,
+                  trailing:PopupMenuButton<String>(onSelected:(value)=>doc.reference.update({'status':value,'updatedAt':FieldValue.serverTimestamp()}),
+                    itemBuilder:(_)=>const [
+                      PopupMenuItem(value:'accepted',child:Text('Terima pesanan')),
+                      PopupMenuItem(value:'preparing',child:Text('Sedang disiapkan')),
+                      PopupMenuItem(value:'ready_for_pickup',child:Text('Siap diambil kurir')),
+                      PopupMenuItem(value:'completed',child:Text('Selesai')),
+                    ]),
+                ));
+              }).toList());
+            }),
+          const SizedBox(height:24),
+          const Text('Ulasan & balasan pelanggan',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
+          StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+            stream:_db.collection('kalapar_reviews').where('storeId',isEqualTo:_storeId).snapshots(),
+            builder:(context,reviewSnapshot){
+              if(!reviewSnapshot.hasData)return const Padding(padding:EdgeInsets.all(12),child:LinearProgressIndicator());
+              final reviews=reviewSnapshot.data!.docs;
+              if(reviews.isEmpty)return const Padding(padding:EdgeInsets.all(12),child:Text('Belum ada ulasan.'));
+              return Column(children:reviews.map((review){
+                final data=review.data();
+                return Card(child:ListTile(
+                  title:Text('${data['productName']??'Menu'} · ★ ${data['rating']??0}'),
+                  subtitle:Text('${data['text']??''}\nBalasan: ${data['merchantReply']??'Belum dibalas'}'),
+                  isThreeLine:true,
+                  trailing:IconButton(icon:const Icon(Icons.reply_rounded),onPressed:()=>_replyToReview(review)),
+                ));
+              }).toList());
+            }),
+          const SizedBox(height:24),
+          const Text('Komplain pelanggan',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
+          StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+            stream:_db.collection('kalapar_complaints').where('ownerUid',isEqualTo:_auth.currentUser?.uid).snapshots(),
+            builder:(context,complaintSnapshot){
+              if(!complaintSnapshot.hasData)return const Padding(padding:EdgeInsets.all(12),child:LinearProgressIndicator());
+              final complaints=complaintSnapshot.data!.docs;
+              if(complaints.isEmpty)return const Padding(padding:EdgeInsets.all(12),child:Text('Belum ada komplain.'));
+              return Column(children:complaints.map((doc){
+                final item=doc.data();
+                return Card(child:ListTile(
+                  title:Text((item['subject']??'Komplain').toString()),
+                  subtitle:Text((item['message']??'').toString()),
+                  trailing:IconButton(icon:const Icon(Icons.reply_rounded),onPressed:() async {
+                    final reply=TextEditingController();
+                    final value=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
+                      title:const Text('Balas komplain'),
+                      content:TextField(controller:reply,maxLines:4,decoration:const InputDecoration(hintText:'Tulis tanggapan toko')),
+                      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Batal')),FilledButton(onPressed:()=>Navigator.pop(ctx,reply.text.trim()),child:const Text('Kirim'))],
+                    ));
+                    if(value!=null&&value.isNotEmpty)await doc.reference.update({'merchantReply':value,'merchantReplyAt':FieldValue.serverTimestamp(),'status':'replied'});
+                    reply.dispose();
+                  }),
                 ));
               }).toList());
             }),
