@@ -542,6 +542,7 @@ if(path==="import-legacy-dictionary"&&method==="POST"){
 }
 const collectionMatch=path.match(/^collection(?:\/([^/]+))?(?:\/([^/]+))?$/);
 if(collectionMatch){const col=decodeURIComponent(collectionMatch[1]||url.searchParams.get("name")||(method==="POST"?(await request.clone().json().catch(()=>({}))).name:"")||"");if(!ALLOWED.has(col))throw Object.assign(Error("Koleksi tidak diizinkan."),{status:400});const id=collectionMatch[2]?decodeURIComponent(collectionMatch[2]):null;
+if(["kalapar_store_applications","courier_applications","kalapar_stores","kalapar_products","kalapar_promos","kalapar_vouchers","kalapar_reviews","kalapar_orders","kalapar_complaints"].includes(col)&&actor.uid!==String(env.KALBAR_OWNER_UID||""))throw Object.assign(Error("Panel KALAPAR hanya dapat diakses owner utama."),{status:403});
 if(method==="GET"&&!id){const items=await query(project,access,col,null,null,5000);return json({items:items.map(x=>({id:x.id,...x.data}))})}
 if(method==="POST"&&!id){const body=await request.json(),data=body.data||{};if(col==="dictionary"&&(!data.word||!data.meaning))throw Error("Kata dan arti wajib diisi.");if(col==="history_posts"&&!data.title)throw Error("Judul sejarah wajib diisi.");if(col==="pantun_posts"&&(!data.first||!data.second||!data.third||!data.fourth))throw Error("Empat baris pantun wajib diisi.");if(col==="admin_events"&&(!data.title||!data.scheduledAt||!Number.isFinite(Date.parse(data.scheduledAt))))throw Error("Judul dan tanggal agenda yang valid wajib diisi.");const newId=await writeDoc(project,access,col,null,data);await audit(project,access,actor,"create",col+"/"+newId,{fields:Object.keys(data)});return json({id:newId,ok:true},201)}
 if(method==="DELETE"&&id){if(col==="profiles"){const target=await getDoc(project,access,col,id);if(target&&(target.role==="admin"||target.isAdmin===true)){if(id===actor.uid)throw Object.assign(Error("Akun admin yang sedang digunakan tidak dapat dihapus dari panel ini."),{status:403});const profiles=await query(project,access,"profiles",null,null,5000);if(profiles.filter(x=>x.data.role==="admin"||x.data.isAdmin===true).length<=1)throw Object.assign(Error("Admin terakhir tidak boleh dihapus."),{status:409});}}await deleteDoc(project,access,col,id);await audit(project,access,actor,"delete",col+"/"+id);return json({ok:true})}
@@ -810,6 +811,7 @@ function renderExploreCardsAdmin(settings={}) {
 
 function renderKalaparOwner(settings={}){
   const c=$("#content");
+  if(!admin?.isOwner){c.innerHTML='<section class="card admin-settings-card"><h2>Akses khusus owner</h2><p class="muted">Dashboard pengaturan KALAPAR hanya tersedia untuk owner utama aplikasi.</p></section>';return;}
   let tab="overview";
   const tabs=[["overview","Ringkasan"],["ads","Banner & Iklan"],["vouchers","Voucher & Ongkir"],["stores","Mitra Toko"],["couriers","Kurir"],["catalog","Produk & Ulasan"],["categories","Kategori"]];
   const money=n=>"Rp "+Number(n||0).toLocaleString("id-ID");
