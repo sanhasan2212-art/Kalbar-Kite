@@ -7271,6 +7271,187 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
   );
 }
 
+
+class KalaparCartState {
+  static final ValueNotifier<List<Map<String,dynamic>>> items = ValueNotifier([]);
+  static final Set<String> favorites = <String>{};
+  static void add(Map<String,dynamic> item) {
+    final next = items.value.map((x) => Map<String,dynamic>.from(x)).toList();
+    final i = next.indexWhere((x) => x['productId'] == item['productId']);
+    if (i >= 0) { next[i]['quantity'] = (next[i]['quantity'] as int? ?? 1) + 1; }
+    else { next.add({...item, 'quantity': 1}); }
+    items.value = next;
+  }
+  static void quantity(String id, int delta) {
+    final next = items.value.map((x) => Map<String,dynamic>.from(x)).toList();
+    final i = next.indexWhere((x) => x['productId'] == id);
+    if (i < 0) return;
+    final n = (next[i]['quantity'] as int? ?? 1) + delta;
+    if (n < 1) { next.removeAt(i); } else { next[i]['quantity'] = n; }
+    items.value = next;
+  }
+}
+
+class KalaparProductPage extends StatefulWidget {
+  final String productId;
+  final Map<String,dynamic> product;
+  const KalaparProductPage({super.key, required this.productId, required this.product});
+  @override
+  State<KalaparProductPage> createState() => _KalaparProductPageState();
+}
+class _KalaparProductPageState extends State<KalaparProductPage> {
+  final _review = TextEditingController();
+  int _rating = 5;
+  bool _sending = false;
+  @override
+  void dispose() { _review.dispose(); super.dispose(); }
+  Future<void> _submitReview() async {
+    final user = _auth.currentUser;
+    if (user == null) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Masuk akun untuk memberi ulasan.'))); return; }
+    setState(() => _sending = true);
+    try {
+      await _db.collection('kalapar_reviews').add({
+        'productId': widget.productId, 'productName': widget.product['name'] ?? 'Menu',
+        'storeId': widget.product['storeId'] ?? '', 'ownerUid': widget.product['ownerUid'] ?? '',
+        'userUid': user.uid, 'userName': user.displayName ?? user.email?.split('@').first ?? 'Pengguna',
+        'rating': _rating, 'text': _review.text.trim(), 'isHidden': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      _review.clear();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ulasan terkirim.')));
+    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal mengirim ulasan: $e'))); }
+    finally { if (mounted) setState(() => _sending = false); }
+  }
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.product;
+    final name = (p['name'] ?? 'Menu').toString();
+    final price = (p['price'] as num?)?.toInt() ?? 0;
+    final image = _normalizeImageUrl((p['imageUrl'] ?? '').toString());
+    return Scaffold(
+      body: CustomScrollView(slivers: [
+        SliverAppBar(expandedHeight: 230, pinned: true, title: Text(name),
+          actions: [
+            IconButton(onPressed: () => setState(() {
+              if (!KalaparCartState.favorites.add(widget.productId)) KalaparCartState.favorites.remove(widget.productId);
+            }), icon: Icon(KalaparCartState.favorites.contains(widget.productId) ? Icons.favorite : Icons.favorite_border)),
+            IconButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const KalaparCartPage())), icon: const Icon(Icons.shopping_bag_outlined)),
+          ],
+          flexibleSpace: FlexibleSpaceBar(background: image.isEmpty
+            ? Container(color: const Color(0xFFE4F1E8), child: const Icon(Icons.fastfood, size: 70, color: Color(0xFF167447)))
+            : CachedNetworkImage(imageUrl: image, fit: BoxFit.cover))),
+        SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(18), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+            Text('Rp ' + price.toString(), style: const TextStyle(fontSize: 21, color: Color(0xFF167447), fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8), Text((p['description'] ?? '').toString()),
+            const SizedBox(height: 14),
+            StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+              stream: _db.collection('kalapar_reviews').where('productId', isEqualTo: widget.productId).snapshots(),
+              builder: (context, snap) {
+                final rows = (snap.data?.docs ?? []).where((x) => x.data()['isHidden'] != true).toList();
+                final avg = rows.isEmpty ? 0.0 : rows.map((x) => (x.data()['rating'] as num?)?.toDouble() ?? 0).reduce((a,b)=>a+b) / rows.length;
+                return Text('★ ' + avg.toStringAsFixed(1) + ' · ' + rows.length.toString() + ' ulasan', style: const TextStyle(fontWeight: FontWeight.w900));
+              }),
+            const SizedBox(height: 14),
+            SizedBox(width: double.infinity, child: FilledButton.icon(
+              onPressed: () {
+                KalaparCartState.add({'productId':widget.productId,'storeId':p['storeId'] ?? '',
+                  'ownerUid':p['ownerUid'] ?? '', 'storeName':p['storeName'] ?? 'Toko KALAPAR',
+                  'name':name,'price':price,'imageUrl':image});
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ditambahkan ke keranjang.')));
+              }, icon: const Icon(Icons.add_shopping_cart), label: const Text('Tambah ke Keranjang'))),
+            const SizedBox(height: 24),
+            const Text('Ulasan pelanggan', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+            StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+              stream: _db.collection('kalapar_reviews').where('productId', isEqualTo: widget.productId).snapshots(),
+              builder: (context, snap) {
+                final rows = (snap.data?.docs ?? []).where((x) => x.data()['isHidden'] != true).toList();
+                if (rows.isEmpty) return const Text('Belum ada ulasan.');
+                return Column(children: rows.map((doc) {
+                  final r = doc.data();
+                  return ListTile(contentPadding: EdgeInsets.zero,
+                    title: Text((r['userName'] ?? 'Pengguna').toString()),
+                    subtitle: Text((r['text'] ?? '').toString()),
+                    trailing: Text('★ ' + (r['rating'] ?? 0).toString()));
+                }).toList());
+              }),
+            const Divider(),
+            const Text('Beri rating', style: TextStyle(fontWeight: FontWeight.w900)),
+            Row(children: List.generate(5, (i) => IconButton(
+              onPressed: () => setState(() => _rating = i + 1),
+              icon: Icon(i < _rating ? Icons.star : Icons.star_border, color: Colors.amber)))),
+            TextField(controller: _review, maxLines: 3, decoration: const InputDecoration(hintText: 'Tulis ulasan (opsional)', border: OutlineInputBorder())),
+            const SizedBox(height: 10),
+            FilledButton(onPressed: _sending ? null : _submitReview, child: Text(_sending ? 'Mengirim…' : 'Kirim ulasan')),
+          ]))),
+      ]),
+    );
+  }
+}
+
+class KalaparCartPage extends StatefulWidget {
+  const KalaparCartPage({super.key});
+  @override
+  State<KalaparCartPage> createState() => _KalaparCartPageState();
+}
+class _KalaparCartPageState extends State<KalaparCartPage> {
+  final _address = TextEditingController();
+  final _note = TextEditingController();
+  bool _sending = false;
+  @override
+  void dispose() { _address.dispose(); _note.dispose(); super.dispose(); }
+  Future<void> _checkout(List<Map<String,dynamic>> items) async {
+    final user = _auth.currentUser;
+    if (user == null) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Masuk akun untuk memesan.'))); return; }
+    if (_address.text.trim().length < 8) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Alamat pengantaran wajib lengkap.'))); return; }
+    if (items.map((x) => x['storeId']).toSet().length != 1) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Checkout satu toko per pesanan.'))); return; }
+    final subtotal = items.fold<int>(0, (sum,x) => sum + ((x['price'] as num?)?.toInt() ?? 0) * (x['quantity'] as int? ?? 1));
+    setState(() => _sending = true);
+    try {
+      await _db.collection('kalapar_orders').add({
+        'customerUid':user.uid,'ownerUid':items.first['ownerUid'] ?? '',
+        'storeId':items.first['storeId'],'storeName':items.first['storeName'] ?? '',
+        'items':items,'subtotal':subtotal,'shippingFee':0,'total':subtotal,
+        'address':_address.text.trim(),'courierNote':_note.text.trim(),
+        'paymentMethod':'cod','status':'pending','createdAt':FieldValue.serverTimestamp(),
+      });
+      KalaparCartState.items.value = [];
+      if (mounted) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pesanan dibuat. Bayar tunai saat diterima.'))); Navigator.pop(context); }
+    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal membuat pesanan: $e'))); }
+    finally { if (mounted) setState(() => _sending = false); }
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Keranjang')),
+    body: ValueListenableBuilder<List<Map<String,dynamic>>>(valueListenable: KalaparCartState.items,
+      builder: (context, items, _) {
+        final total = items.fold<int>(0, (sum,x) => sum + ((x['price'] as num?)?.toInt() ?? 0) * (x['quantity'] as int? ?? 1));
+        return ListView(padding: const EdgeInsets.all(16), children: [
+          if (items.isEmpty) const _KalaparEmpty(message: 'Keranjang masih kosong.'),
+          ...items.map((x) => Card(child: ListTile(title: Text(x['name'].toString()),
+            subtitle: Text('Rp ' + x['price'].toString()),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(onPressed: () => KalaparCartState.quantity(x['productId'].toString(), -1), icon: const Icon(Icons.remove)),
+              Text(x['quantity'].toString()),
+              IconButton(onPressed: () => KalaparCartState.quantity(x['productId'].toString(), 1), icon: const Icon(Icons.add)),
+            ])))),
+          if (items.isNotEmpty) ...[
+            const SizedBox(height: 16), const Text('Alamat Pengantaran', style: TextStyle(fontWeight: FontWeight.w900)),
+            TextField(controller: _address, maxLines: 2, decoration: const InputDecoration(hintText: 'Alamat lengkap', border: OutlineInputBorder())),
+            const SizedBox(height: 12), const Text('Catatan untuk Kurir'),
+            TextField(controller: _note, decoration: const InputDecoration(hintText: 'Opsional', border: OutlineInputBorder())),
+            const ListTile(leading: Icon(Icons.account_balance_wallet_outlined), title: Text('Tunai (Bayar di Tempat)')),
+            Text('Total Pembayaran: Rp ' + total.toString(), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+            SizedBox(width: double.infinity, child: FilledButton(
+              onPressed: _sending ? null : () => _checkout(items),
+              child: Text(_sending ? 'Memproses…' : 'Buat Pesanan · Rp ' + total.toString()))),
+          ],
+        ]);
+      }),
+  );
+}
+
 class KalaparPage extends StatefulWidget {
   const KalaparPage({super.key});
   @override
