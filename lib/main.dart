@@ -7617,7 +7617,7 @@ class _KalaparFavoritesPageState extends State<KalaparFavoritesPage> {
             subtitle: Text('Rp '+((p['price'] as num?)?.toInt()??0).toString()),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => KalaparProductPage(productId:doc.id,product:p))),
             trailing: IconButton(icon: const Icon(Icons.favorite,color:Colors.red),
-              onPressed: () { KalaparCartState.favorites.remove(doc.id); (context as Element).markNeedsBuild(); }),
+              onPressed: () { setState(() => KalaparCartState.favorites.remove(doc.id)); }),
           ));
         }).toList());
       },
