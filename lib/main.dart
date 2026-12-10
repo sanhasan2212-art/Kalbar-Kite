@@ -6706,27 +6706,42 @@ class RandomPage extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            CachedNetworkImage(
-              imageUrl: effectiveImageUrl,
-              fit: BoxFit.cover,
-              placeholder: (_, __) => DecoratedBox(
+            if (effectiveImageUrl.isNotEmpty)
+              CachedNetworkImage(
+                imageUrl: effectiveImageUrl,
+                fit: BoxFit.cover,
+                placeholder: (_, __) => DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft, end: Alignment.bottomRight,
+                      colors: [accent.withValues(alpha: .45), theme.colorScheme.surfaceContainerHighest],
+                    ),
+                  ),
+                ),
+                errorWidget: (_, __, ___) => DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft, end: Alignment.bottomRight,
+                      colors: [accent.withValues(alpha: .72), theme.colorScheme.surfaceContainerHighest],
+                    ),
+                  ),
+                  child: Center(child: Icon(icon, size: 66, color: Colors.white)),
+                ),
+              )
+            else
+              DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft, end: Alignment.bottomRight,
-                    colors: [accent.withValues(alpha: .45), theme.colorScheme.surfaceContainerHighest],
+                    colors: isDelivery
+                        ? const [Color(0xFF248C5B), Color(0xFF103E31)]
+                        : [accent.withValues(alpha: .65), theme.colorScheme.surfaceContainerHighest],
                   ),
                 ),
-              ),
-              errorWidget: (_, __, ___) => DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft, end: Alignment.bottomRight,
-                    colors: [accent.withValues(alpha: .45), theme.colorScheme.surfaceContainerHighest],
-                  ),
+                child: Center(
+                  child: Icon(icon, size: 72, color: Colors.white.withValues(alpha: .82)),
                 ),
-                child: Center(child: Icon(icon, size: 66, color: accent)),
               ),
-            ),
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -6808,9 +6823,19 @@ class RandomPage extends StatelessWidget {
 
   Widget _serviceBanner(BuildContext context) {
     final banner = Store.randomBanner;
-    final image = (banner['imageUrl'] ?? '').trim();
-    final title = (banner['title'] ?? 'Layanan Publik Kalimantan Barat').trim();
-    final subtitle = (banner['subtitle'] ?? 'Informasi dan layanan untuk masyarakat.').trim();
+    final configuredTitle = (banner['title'] ?? '').trim();
+    final configuredSubtitle = (banner['subtitle'] ?? '').trim();
+    // Older Worker settings used the wide banner slot for KALAPAR.
+    // Keep KALAPAR in the square menu grid and reserve this area for the real page banner.
+    final legacyKalaparBanner = configuredTitle.toLowerCase().contains('kalapar') ||
+        configuredSubtitle.toLowerCase().contains('kite antar');
+    final image = legacyKalaparBanner ? '' : (banner['imageUrl'] ?? '').trim();
+    final title = configuredTitle.isEmpty || legacyKalaparBanner
+        ? 'Jelajahi Kalimantan Barat'
+        : configuredTitle;
+    final subtitle = configuredSubtitle.isEmpty || legacyKalaparBanner
+        ? 'Temukan budaya, informasi, dan layanan daerah.'
+        : configuredSubtitle;
     return Material(
       borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
@@ -6826,10 +6851,24 @@ class RandomPage extends StatelessWidget {
           width: double.infinity,
           child: Stack(fit: StackFit.expand, children: [
             if (image.isNotEmpty)
-              CachedNetworkImage(imageUrl: image, fit: BoxFit.cover)
+              CachedNetworkImage(
+                imageUrl: image,
+                fit: BoxFit.cover,
+                errorWidget: (_, __, ___) => Image.asset(
+                  'assets/images/Festival Budaya Katulistiwa di Pontianak.png',
+                  fit: BoxFit.cover,
+                ),
+              )
             else
-              const DecoratedBox(decoration: BoxDecoration(
-                gradient: LinearGradient(colors: [Color(0xFF315A7D), Color(0xFF172E49)]))),
+              Image.asset(
+                'assets/images/Festival Budaya Katulistiwa di Pontianak.png',
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: [Color(0xFF315A7D), Color(0xFF172E49)]),
+                  ),
+                ),
+              ),
             const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
               begin: Alignment.centerLeft, end: Alignment.centerRight,
               colors: [Color(0xD9000000), Color(0x22000000)]))),
