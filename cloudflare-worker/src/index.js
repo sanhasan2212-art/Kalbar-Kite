@@ -183,6 +183,8 @@ if(path==="public-settings"&&method==="GET"){
       action:String(card?.action||(index===0?"quran":index===1?"pantun":"")),
       target:String(card?.target||"")
     })):[],
+    randomBanner:data.randomBanner&&typeof data.randomBanner==="object"?{title:String(data.randomBanner.title||""),subtitle:String(data.randomBanner.subtitle||""),imageUrl:String(data.randomBanner.imageUrl||""),target:String(data.randomBanner.target||"")}:{title:"Layanan Publik Kalimantan Barat",subtitle:"Informasi dan layanan untuk masyarakat.",imageUrl:"",target:""},
+    kalaparCardImageUrl:String(data.kalaparCardImageUrl||""),
     eventFallbackImageUrl:String(data.eventFallbackImageUrl||""),
     exploreCards:Array.isArray(data.exploreCards)?data.exploreCards.slice(0,12).map((card,index)=>({id:String(card?.id||("explore_"+(index+1))),title:String(card?.title||""),subtitle:String(card?.subtitle||""),imageUrl:String(card?.imageUrl||""),icon:String(card?.icon||"compass")})):[]
   }});
@@ -254,6 +256,18 @@ if(path==="public-settings"&&method==="PATCH"){
       if(action==="url"&&(!/^https:\/\//i.test(target)||target.length>2048))throw Object.assign(Error("Tautan menu harus menggunakan HTTPS."),{status:400});
       return {id,title,subtitle,imageUrl,action,target};
     });
+  }
+  if(Object.prototype.hasOwnProperty.call(input,"randomBanner")){
+    const banner=input.randomBanner||{},title=String(banner.title||"").trim(),subtitle=String(banner.subtitle||"").trim(),imageUrl=String(banner.imageUrl||"").trim(),target=String(banner.target||"").trim();
+    if(title.length>100||subtitle.length>180)throw Object.assign(Error("Judul banner maksimal 100 karakter dan deskripsi maksimal 180 karakter."),{status:400});
+    if(imageUrl&&(!imageUrl.startsWith("https://res.cloudinary.com/nviwtrl2/")||imageUrl.length>2048))throw Object.assign(Error("Gambar banner harus diunggah melalui dashboard Worker."),{status:400});
+    if(target&&(!/^https:\/\//i.test(target)||target.length>2048))throw Object.assign(Error("Tautan banner harus menggunakan HTTPS."),{status:400});
+    updates.randomBanner={title,subtitle,imageUrl,target};
+  }
+  if(Object.prototype.hasOwnProperty.call(input,"kalaparCardImageUrl")){
+    const imageUrl=String(input.kalaparCardImageUrl||"").trim();
+    if(imageUrl&&(!imageUrl.startsWith("https://res.cloudinary.com/nviwtrl2/")||imageUrl.length>2048))throw Object.assign(Error("Gambar kartu KALAPAR harus diunggah melalui dashboard Worker."),{status:400});
+    updates.kalaparCardImageUrl=imageUrl;
   }
   if(!Object.keys(updates).length)throw Object.assign(Error("Tidak ada pengaturan yang dikirim."),{status:400});
   const existing=await getDoc(project,access,"app_config","public")||{};
