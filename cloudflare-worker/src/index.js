@@ -172,10 +172,11 @@ async function handleApi(request,env){const requestUrl=new URL(request.url),orig
   if(storeIds.size!==1)throw Object.assign(Error("Checkout hanya dapat berisi produk dari satu toko."),{status:400});
   const ownerUid=String(productRows[0].store.ownerUid||"");
   if(!ownerUid)throw Object.assign(Error("Data pemilik toko tidak valid."),{status:409});
-  let voucherDiscount=0,voucher=null;
+  let voucherDiscount=0,voucher=null,voucherRow=null;
   if(voucherCode){
     const vouchers=await query(project,access,"kalapar_vouchers","code",voucherCode,2);
-    voucher=vouchers[0]?.data||null;
+    voucherRow=vouchers[0]||null;
+    voucher=voucherRow?.data||null;
     if(!voucher||voucher.isActive!==true)throw Object.assign(Error("Voucher tidak ditemukan atau sudah tidak aktif."),{status:400});
     if(Number(voucher.usedCount||0)>=Number(voucher.quota||0))throw Object.assign(Error("Kuota voucher sudah habis."),{status:409});
     if(subtotal<Number(voucher.minimumSpend||0))throw Object.assign(Error("Belanja belum memenuhi minimum voucher."),{status:400});
@@ -196,7 +197,7 @@ async function handleApi(request,env){const requestUrl=new URL(request.url),orig
     address,courierNote,paymentMethod:"cod",status:"pending",createdAt:new Date().toISOString()
   });
   for(const x of productRows)await writeDoc(project,access,"kalapar_products",x.id,{...x.product,stock:Number(x.product.stock||0)-x.quantity,updatedAt:new Date().toISOString()});
-  if(voucher){const voucherRow=vouchers[0];await writeDoc(project,access,"kalapar_vouchers",voucherRow.id,{...voucher,usedCount:Number(voucher.usedCount||0)+1});}
+  if(voucher&&voucherRow){await writeDoc(project,access,"kalapar_vouchers",voucherRow.id,{...voucher,usedCount:Number(voucher.usedCount||0)+1});}
   return json({ok:true,orderId,subtotal,voucherDiscount,shippingFee,shippingSubsidy,total},201);
 }
 const actor=await verifyAdmin(request,env,project,access);
