@@ -568,15 +568,56 @@ service cloud.firestore {
     // KALAPAR catalog: only approved stores and active products are exposed
     // by the customer app. Catalog writes stay admin-only until merchant
     // onboarding and ownership verification are deployed.
+    match /kalapar_store_applications/{applicationId} {
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasAll(['ownerUid', 'storeName', 'phone', 'district', 'address', 'status', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['ownerUid', 'ownerEmail', 'name', 'storeName', 'phone', 'district', 'address', 'description', 'status', 'createdAt']);
+      allow read: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    match /courier_applications/{applicationId} {
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasAll(['ownerUid', 'name', 'phone', 'district', 'vehicle', 'status', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['ownerUid', 'email', 'name', 'phone', 'district', 'vehicle', 'notes', 'status', 'createdAt']);
+      allow read: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
     match /kalapar_stores/{storeId} {
-      allow read: if signedIn() && resource.data.isApproved == true;
-      allow create, update, delete: if isAdmin();
+      allow read: if signedIn()
+        && (resource.data.isApproved == true || resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.merchantStatus == 'active'
+        && request.resource.data.isApproved == false;
+      allow update: if isAdmin()
+        || (signedIn()
+          && resource.data.ownerUid == request.auth.uid
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.isApproved == resource.data.isApproved);
+      allow delete: if isAdmin();
     }
 
     match /kalapar_products/{productId} {
-      // Product documents are catalog data; customer UI filters active items.
       allow read: if signedIn();
-      allow create, update, delete: if isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.storeId is string
+        && exists(/databases/$(database)/documents/kalapar_stores/$(request.resource.data.storeId))
+        && get(/databases/$(database)/documents/kalapar_stores/$(request.resource.data.storeId)).data.ownerUid == request.auth.uid
+        && get(/databases/$(database)/documents/kalapar_stores/$(request.resource.data.storeId)).data.isApproved == true;
+      allow update: if isAdmin()
+        || (signedIn()
+          && resource.data.ownerUid == request.auth.uid
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.storeId == resource.data.storeId);
+      allow delete: if isAdmin()
+        || (signedIn() && resource.data.ownerUid == request.auth.uid);
     }
 
     // ------------------------------------------------------------
