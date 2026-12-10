@@ -6936,6 +6936,284 @@ class _KalaparLaunchCard extends StatelessWidget {
   );
 }
 
+
+class KalaparApplicationPage extends StatefulWidget {
+  final bool initialStoreMode;
+  const KalaparApplicationPage({super.key, this.initialStoreMode = true});
+  @override
+  State<KalaparApplicationPage> createState() => _KalaparApplicationPageState();
+}
+
+class _KalaparApplicationPageState extends State<KalaparApplicationPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
+  final _address = TextEditingController();
+  final _description = TextEditingController();
+  final _notes = TextEditingController();
+  String _district = 'Kota Pontianak';
+  String _vehicle = 'Motor';
+  late bool _storeMode = widget.initialStoreMode;
+  bool _saving = false;
+  static const _districts = ['Kota Pontianak','Kota Singkawang','Kabupaten Sambas','Kabupaten Bengkayang','Kabupaten Landak','Kabupaten Mempawah','Kabupaten Sanggau','Kabupaten Ketapang','Kabupaten Sintang','Kabupaten Kapuas Hulu','Kabupaten Sekadau','Kabupaten Melawi','Kabupaten Kayong Utara','Kabupaten Kubu Raya'];
+
+  @override
+  void dispose() {
+    _name.dispose(); _phone.dispose(); _address.dispose();
+    _description.dispose(); _notes.dispose(); super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    final user = _auth.currentUser;
+    if (user == null) return;
+    setState(() => _saving = true);
+    try {
+      final collection = _storeMode ? 'kalapar_store_applications' : 'courier_applications';
+      final pending = await _db.collection(collection)
+          .where('ownerUid', isEqualTo: user.uid)
+          .where('status', isEqualTo: 'pending').limit(1).get();
+      if (pending.docs.isNotEmpty) {
+        throw Exception('Pengajuanmu masih menunggu pemeriksaan admin.');
+      }
+      final data = <String,dynamic>{
+        'ownerUid': user.uid,
+        'email': user.email ?? '',
+        'name': _name.text.trim(),
+        'phone': _phone.text.trim(),
+        'district': _district,
+        'status': 'pending',
+        'createdAt': FieldValue.serverTimestamp(),
+      };
+      if (_storeMode) {
+        data.addAll({
+          'storeName': _name.text.trim(),
+          'address': _address.text.trim(),
+          'description': _description.text.trim(),
+        });
+      } else {
+        data.addAll({'vehicle': _vehicle, 'notes': _notes.text.trim()});
+      }
+      await _db.collection(collection).add(data);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_storeMode ? 'Pengajuan toko dikirim. Tunggu verifikasi admin.' : 'Pendaftaran kurir dikirim. Tunggu verifikasi admin.')));
+      Navigator.pop(context);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Pendaftaran KALAPAR', style: TextStyle(fontWeight: FontWeight.w900))),
+      body: ListView(padding: const EdgeInsets.all(18), children: [
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: true, label: Text('Pemilik Toko'), icon: Icon(Icons.storefront_rounded)),
+            ButtonSegment(value: false, label: Text('Kurir'), icon: Icon(Icons.delivery_dining_rounded)),
+          ],
+          selected: {_storeMode},
+          onSelectionChanged: _saving ? null : (value) => setState(() => _storeMode = value.first),
+        ),
+        const SizedBox(height: 18),
+        Text(_storeMode ? 'Ajukan akun pemilik toko' : 'Daftar sebagai kurir',
+          style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 6),
+        Text(_storeMode
+          ? 'Isi data usaha dengan benar. Admin akan memeriksa pengajuan sebelum fitur Atur Toko diaktifkan.'
+          : 'Isi data diri dan kendaraan. Akun kurir baru aktif setelah disetujui admin.',
+          style: TextStyle(color: theme.colorScheme.onSurfaceVariant, height: 1.45)),
+        const SizedBox(height: 18),
+        Form(key: _formKey, child: Column(children: [
+          TextFormField(controller: _name, decoration: InputDecoration(
+            labelText: _storeMode ? 'Nama toko' : 'Nama lengkap',
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
+            validator: (v) => (v == null || v.trim().length < 3) ? 'Isi minimal 3 karakter.' : null),
+          const SizedBox(height: 12),
+          TextFormField(controller: _phone, keyboardType: TextInputType.phone,
+            decoration: InputDecoration(labelText: 'Nomor WhatsApp aktif',
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
+            validator: (v) => (v == null || v.trim().length < 8) ? 'Nomor telepon belum valid.' : null),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(value: _district, decoration: InputDecoration(
+            labelText: 'Kabupaten / kota', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
+            items: _districts.map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
+            onChanged: (v) => setState(() => _district = v ?? _district)),
+          const SizedBox(height: 12),
+          if (_storeMode) ...[
+            TextFormField(controller: _address, maxLines: 2, decoration: InputDecoration(
+              labelText: 'Alamat toko', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
+              validator: (v) => (v == null || v.trim().length < 6) ? 'Alamat toko wajib diisi.' : null),
+            const SizedBox(height: 12),
+            TextFormField(controller: _description, maxLines: 3, decoration: InputDecoration(
+              labelText: 'Deskripsi usaha', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
+              validator: (v) => (v == null || v.trim().length < 10) ? 'Jelaskan usaha minimal 10 karakter.' : null),
+          ] else ...[
+            DropdownButtonFormField<String>(value: _vehicle, decoration: InputDecoration(
+              labelText: 'Kendaraan', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
+              items: const ['Motor','Sepeda','Mobil'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+              onChanged: (v) => setState(() => _vehicle = v ?? _vehicle)),
+            const SizedBox(height: 12),
+            TextFormField(controller: _notes, maxLines: 2, decoration: InputDecoration(
+              labelText: 'Catatan tambahan (opsional)', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)))),
+          ],
+          const SizedBox(height: 18),
+          SizedBox(width: double.infinity, child: FilledButton(
+            onPressed: _saving ? null : _submit,
+            child: _saving ? const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2))
+              : const Text('Kirim pengajuan'),
+          )),
+        ])),
+      ]),
+    );
+  }
+}
+
+class KalaparMerchantPage extends StatefulWidget {
+  const KalaparMerchantPage({super.key});
+  @override
+  State<KalaparMerchantPage> createState() => _KalaparMerchantPageState();
+}
+
+class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
+  final _name = TextEditingController();
+  final _description = TextEditingController();
+  final _address = TextEditingController();
+  final _phone = TextEditingController();
+  bool _saving = false;
+  String get _storeId => 'store_${_auth.currentUser?.uid ?? ''}';
+
+  @override
+  void dispose() { _name.dispose(); _description.dispose(); _address.dispose(); _phone.dispose(); super.dispose(); }
+
+  Future<void> _saveStore(Map<String,dynamic> existing) async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    setState(() => _saving = true);
+    try {
+      await _db.collection('kalapar_stores').doc(_storeId).set({
+        'ownerUid': user.uid,
+        'name': _name.text.trim(),
+        'storeName': _name.text.trim(),
+        'description': _description.text.trim(),
+        'address': _address.text.trim(),
+        'phone': _phone.text.trim(),
+        'district': existing['district'] ?? '',
+        'isApproved': true,
+        'isOpen': existing['isOpen'] == true,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profil toko disimpan.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal menyimpan toko: $e')));
+    } finally { if (mounted) setState(() => _saving = false); }
+  }
+
+  Future<void> _editProduct({DocumentSnapshot<Map<String,dynamic>>? product}) async {
+    final formKey = GlobalKey<FormState>();
+    final name = TextEditingController(text: product?.data()?['name']?.toString() ?? '');
+    final description = TextEditingController(text: product?.data()?['description']?.toString() ?? '');
+    final price = TextEditingController(text: product?.data()?['price']?.toString() ?? '');
+    final category = TextEditingController(text: product?.data()?['category']?.toString() ?? '');
+    final stock = TextEditingController(text: product?.data()?['stock']?.toString() ?? '0');
+    final user = _auth.currentUser;
+    if (user == null) return;
+    final saved = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+      title: Text(product == null ? 'Tambah produk' : 'Edit produk'),
+      content: Form(key: formKey, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Nama produk'),
+          validator: (v) => (v == null || v.trim().isEmpty) ? 'Nama produk wajib diisi.' : null),
+        TextFormField(controller: description, decoration: const InputDecoration(labelText: 'Deskripsi')),
+        TextFormField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Harga (Rupiah)'),
+          validator: (v) => (int.tryParse(v ?? '') ?? 0) <= 0 ? 'Harga harus lebih dari nol.' : null),
+        TextFormField(controller: category, decoration: const InputDecoration(labelText: 'Kategori')),
+        TextFormField(controller: stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Stok'),
+          validator: (v) => (int.tryParse(v ?? '') ?? -1) < 0 ? 'Stok tidak valid.' : null),
+      ]))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Batal')),
+        FilledButton(onPressed: () async {
+          if (!formKey.currentState!.validate()) return;
+          try {
+            final data = {'storeId':_storeId,'ownerUid':user.uid,'name':name.text.trim(),
+              'description':description.text.trim(),'price':int.parse(price.text),
+              'category':category.text.trim(),'stock':int.parse(stock.text),'isActive':true,
+              'updatedAt':FieldValue.serverTimestamp()};
+            if (product == null) {
+              await _db.collection('kalapar_products').add({...data,'createdAt':FieldValue.serverTimestamp()});
+            } else {
+              await product.reference.update(data);
+            }
+            if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+          } catch (e) {
+            if (dialogContext.mounted) ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content: Text('Gagal menyimpan produk: $e')));
+          }
+        }, child: const Text('Simpan')),
+      ],
+    ));
+    name.dispose(); description.dispose(); price.dispose(); category.dispose(); stock.dispose();
+    if (saved == true && mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Atur Toko', style: TextStyle(fontWeight: FontWeight.w900))),
+    body: StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
+      stream: _db.collection('kalapar_stores').doc(_storeId).snapshots(),
+      builder: (context, storeSnapshot) {
+        final store = storeSnapshot.data?.data() ?? <String,dynamic>{};
+        if (storeSnapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+        _name.text = _name.text.isEmpty ? (store['name'] ?? store['storeName'] ?? '').toString() : _name.text;
+        _description.text = _description.text.isEmpty ? (store['description'] ?? '').toString() : _description.text;
+        _address.text = _address.text.isEmpty ? (store['address'] ?? '').toString() : _address.text;
+        _phone.text = _phone.text.isEmpty ? (store['phone'] ?? '').toString() : _phone.text;
+        return ListView(padding: const EdgeInsets.all(16), children: [
+          const Text('Profil toko', style: TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
+          const SizedBox(height:12),
+          TextField(controller:_name,decoration:const InputDecoration(labelText:'Nama toko')),
+          TextField(controller:_description,decoration:const InputDecoration(labelText:'Deskripsi')),
+          TextField(controller:_address,decoration:const InputDecoration(labelText:'Alamat')),
+          TextField(controller:_phone,decoration:const InputDecoration(labelText:'Nomor WhatsApp')),
+          const SizedBox(height:12),
+          FilledButton(onPressed:_saving?null:()=>_saveStore(store),child:const Text('Simpan profil toko')),
+          const SizedBox(height:22),
+          Row(children:[const Expanded(child:Text('Produk toko',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900))),
+            IconButton(onPressed:()=>_editProduct(),icon:const Icon(Icons.add_circle_rounded))]),
+          StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+            stream:_db.collection('kalapar_products').where('storeId',isEqualTo:_storeId).snapshots(),
+            builder:(context,productsSnapshot){
+              if(productsSnapshot.hasError)return const Text('Produk belum dapat dimuat.');
+              if(!productsSnapshot.hasData)return const Center(child:CircularProgressIndicator());
+              final docs=productsSnapshot.data!.docs;
+              if(docs.isEmpty)return const Padding(padding:EdgeInsets.all(20),child:Text('Belum ada produk. Tambahkan produk pertamamu.'));
+              return Column(children:docs.map((doc){
+                final data=doc.data();
+                return Card(child:ListTile(
+                  title:Text((data['name']??'Produk').toString()),
+                  subtitle:Text('Rp ${data['price']??0} · Stok ${data['stock']??0}'),
+                  trailing:PopupMenuButton<String>(onSelected:(value)async{
+                    if(value=='edit')await _editProduct(product:doc);
+                    if(value=='delete')await doc.reference.delete();
+                    if(value=='toggle')await doc.reference.update({'isActive':data['isActive']!=true});
+                  },itemBuilder:(_)=>const [
+                    PopupMenuItem(value:'edit',child:Text('Edit')),
+                    PopupMenuItem(value:'toggle',child:Text('Aktif / nonaktif')),
+                    PopupMenuItem(value:'delete',child:Text('Hapus')),
+                  ]),
+                ));
+              }).toList());
+            }),
+        ]);
+      },
+    ),
+  );
+}
+
 class KalaparPage extends StatefulWidget {
   const KalaparPage({super.key});
   @override
@@ -10349,6 +10627,37 @@ class _ProfilePageState extends State<ProfilePage> {
           _profileTile(Icons.account_circle_outlined, 'Akun saya', 'Pengaturan data profil akun', _openDetails),
           _profileTile(CupertinoIcons.lock, 'Password', 'Ubah password akun', _openDetails, showDivider: false),
         ]),
+        if (authUser != null)
+          StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
+            stream: _db.collection('profiles').doc(authUser.uid).snapshots(),
+            builder: (context, snapshot) {
+              final profile = snapshot.data?.data() ?? <String,dynamic>{};
+              final merchantStatus = (profile['merchantStatus'] ?? '').toString();
+              final courierStatus = (profile['courierStatus'] ?? '').toString();
+              return Column(children: [
+                const SizedBox(height: 16),
+                _profileSection('KALAPAR', [
+                  if (merchantStatus == 'active')
+                    _profileTile(Icons.storefront_rounded, 'Atur Toko', 'Kelola profil toko dan produk KALAPAR',
+                      () => Navigator.push(context, MaterialPageRoute(builder: (_) => const KalaparMerchantPage())))
+                  else
+                    _profileTile(Icons.store_mall_directory_outlined,
+                      merchantStatus == 'pending' ? 'Pengajuan Toko Diproses' : 'Ajukan Akun Toko',
+                      merchantStatus == 'pending' ? 'Menunggu pemeriksaan admin' : 'Daftarkan usaha untuk berjualan di KALAPAR',
+                      merchantStatus == 'pending' ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const KalaparApplicationPage(initialStoreMode: true))),
+                      showDivider: true),
+                  if (courierStatus == 'active')
+                    _profileTile(Icons.delivery_dining_rounded, 'Akun Kurir Aktif', 'Pendaftaran kurir telah disetujui', null, showDivider: false)
+                  else
+                    _profileTile(Icons.moped_outlined,
+                      courierStatus == 'pending' ? 'Pendaftaran Kurir Diproses' : 'Daftar Menjadi Kurir',
+                      courierStatus == 'pending' ? 'Menunggu pemeriksaan admin' : 'Ajukan pendaftaran sebagai kurir KALAPAR',
+                      courierStatus == 'pending' ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const KalaparApplicationPage(initialStoreMode: false))),
+                      showDivider: false),
+                ]),
+              ]);
+            },
+          ),
         const SizedBox(height: 16),
         _profileSection('Menu lainnya', [
           _profileTile(Icons.support_agent_outlined, 'Pusat bantuan', 'Bantuan dan kontak resmi Kalbar Kite',
