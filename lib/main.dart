@@ -1018,6 +1018,13 @@ class Store {
     'target':'',
   };
   static String kalaparCardImageUrl = '';
+  static bool kalaparFreeShippingEnabled = true;
+  static int kalaparFreeShippingMinSpend = 0;
+  static int kalaparFreeShippingMaxSubsidy = 0;
+  static List<String> kalaparCategories = <String>[
+    'Nasi & Lauk', 'Ayam', 'Seafood', 'Bakso & Mie', 'Minuman',
+    'Kopi', 'Jajanan Lokal', 'Kuliner Kalbar',
+  ];
   static final exploreCards = <Map<String,String>>[];
   static final Map<String, Map<String, String>> tourismBanners = <String, Map<String, String>>{
     'alam': {'title': 'Jelajahi Keindahan Alam', 'subtitle': 'Temukan destinasi wisata alam terbaik di sekitarmu.', 'imageUrl': ''},
@@ -1187,6 +1194,14 @@ class Store {
           };
         }
         kalaparCardImageUrl = _normalizeImageUrl((d['kalaparCardImageUrl'] ?? kalaparCardImageUrl).toString());
+        kalaparFreeShippingEnabled = d['kalaparFreeShippingEnabled'] != false;
+        kalaparFreeShippingMinSpend = (d['kalaparFreeShippingMinSpend'] as num?)?.toInt() ?? 0;
+        kalaparFreeShippingMaxSubsidy = (d['kalaparFreeShippingMaxSubsidy'] as num?)?.toInt() ?? 0;
+        final rawKalaparCategories = d['kalaparCategories'];
+        if (rawKalaparCategories is List) {
+          kalaparCategories = rawKalaparCategories.map((x) => x.toString())
+              .where((x) => x.trim().isNotEmpty).take(20).toList();
+        }
         final rawRandomCards = d['randomCards'];
         if (rawRandomCards is List) {
           randomCards
