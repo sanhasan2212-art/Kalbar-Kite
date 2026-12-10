@@ -7032,12 +7032,12 @@ class KalaparStorePage extends StatelessWidget {
     final name = (store['name'] ?? store['storeName'] ?? 'Toko Kalapar').toString();
     final image = _normalizeImageUrl((store['imageUrl'] ?? store['photoUrl'] ?? '').toString());
     return BackPage(title: name, child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: _db.collection('kalapar_products').where('storeId', isEqualTo: storeId)
-        .where('isActive', isEqualTo: true).snapshots(),
+      stream: _db.collection('kalapar_products').where('storeId', isEqualTo: storeId).snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) return const Center(child: Text('Menu belum dapat dimuat.'));
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-        final products = snapshot.data?.docs ?? [];
+        final products = (snapshot.data?.docs ?? [])
+            .where((doc) => doc.data()['isActive'] == true).toList();
         return ListView(padding: const EdgeInsets.fromLTRB(16, 10, 16, 24), children: [
           ClipRRect(borderRadius: BorderRadius.circular(18), child: SizedBox(height: 150,
             child: image.isEmpty
