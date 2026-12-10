@@ -195,6 +195,8 @@ if(path==="public-settings"&&method==="GET"){
 }
 if(path==="public-settings"&&method==="PATCH"){
   const body=await request.json(),input=body.data||{},updates={};
+  const kalaparOwnerKeys=["kalaparFreeShippingEnabled","kalaparFreeShippingMinSpend","kalaparFreeShippingMaxSubsidy","kalaparCategories","kalaparCardImageUrl"];
+  if(kalaparOwnerKeys.some(key=>Object.prototype.hasOwnProperty.call(input,key))&&actor.uid!==String(env.KALBAR_OWNER_UID||""))throw Object.assign(Error("Pengaturan KALAPAR hanya dapat diubah owner utama."),{status:403});
   for(const key of ["helpCenterContent","privacyPolicyContent"]){
     if(Object.prototype.hasOwnProperty.call(input,key)){
       if(typeof input[key]!=="string")throw Object.assign(Error("Konten pengaturan harus berupa teks."),{status:400});
