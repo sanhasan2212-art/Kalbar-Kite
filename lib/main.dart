@@ -123,22 +123,20 @@ const List<String> kalbarHospitals = [
   'RS Umum Santo Vincentius Singkawang',
   'Rumah Sakit Umum Saadah',
 ];
+// Unit donor di bawah ini dicocokkan dengan direktori UTD Kementerian Kesehatan
+// dan direktori kontak PMI. Jangan menambahkan unit yang belum punya sumber resmi.
 const List<Map<String, String>> kalbarDonorLocations = [
-  {'name': 'UTD RSUD Pemangkat', 'district': 'Kabupaten Sambas', 'area': 'pemangkat', 'hospital': 'RSUD Pemangkat'},
-  {'name': 'UTD RSUD Sambas', 'district': 'Kabupaten Sambas', 'area': 'sambas', 'hospital': 'RSUD Sambas'},
-  {'name': 'UTD RSUD Teluk Keramat', 'district': 'Kabupaten Sambas', 'area': 'teluk keramat', 'hospital': 'RSUD Teluk Keramat'},
-  {'name': 'UTDRS Dr. Soedarso', 'district': 'Kota Pontianak', 'area': 'pontianak', 'hospital': 'RSUD Dr. Soedarso'},
-  {'name': 'UDD PMI Kota Pontianak', 'district': 'Kota Pontianak', 'area': 'pontianak', 'hospital': 'PMI Kota Pontianak'},
-  {'name': 'UTD RSUD dr. Abdul Aziz', 'district': 'Kota Singkawang', 'hospital': 'RSUD Dr. Abdul Aziz'},
-  {'name': 'UDD PMI Kota Singkawang', 'district': 'Kota Singkawang', 'hospital': 'PMI Kota Singkawang'},
-  {'name': 'UDD PMI Kabupaten Mempawah', 'district': 'Kabupaten Mempawah'},
-  {'name': 'UTD RSUD Bumi Sebalo', 'district': 'Kabupaten Bengkayang', 'hospital': 'RSUD Bengkayang'},
-  {'name': 'UTD PMI Kabupaten Sanggau', 'district': 'Kabupaten Sanggau', 'hospital': 'PMI Kabupaten Sanggau'},
-  {'name': 'Unit Pengelola Darah RSUD Sultan Muhammad Jamaludin I', 'district': 'Kabupaten Kayong Utara', 'hospital': 'RSUD Sultan Muhammad Jamaludin I'},
-  {'name': 'UTD RSUD dr. Agoesdjam', 'district': 'Kabupaten Ketapang', 'hospital': 'RSUD dr. Agoesdjam'},
-  {'name': 'UTDRS RSUD Tuan Besar Syarif Idrus', 'district': 'Kabupaten Kubu Raya', 'hospital': 'RSUD Tuan Besar Syarif Idrus'},
-  {'name': 'UPDRS Sekadau', 'district': 'Kabupaten Sekadau', 'hospital': 'RSUD Sekadau'},
-  {'name': 'Unit Pengelola Darah Sintang', 'district': 'Kabupaten Sintang'},
+  {'name': 'UTD RSUD Pemangkat', 'district': 'Kabupaten Sambas', 'hospital': 'RSUD Pemangkat', 'source': 'Kemenkes'},
+  {'name': 'UTD RSUD Sambas', 'district': 'Kabupaten Sambas', 'hospital': 'RSUD Sambas', 'source': 'Kemenkes'},
+  {'name': 'UTD RSUD Teluk Keramat', 'district': 'Kabupaten Sambas', 'hospital': 'RSUD Teluk Keramat', 'source': 'Kemenkes'},
+  {'name': 'UTD RSUD Drs. Jacobus Luna (Bumi Sebalo)', 'district': 'Kabupaten Bengkayang', 'hospital': 'RSUD Drs. Jacobus Luna', 'source': 'Kemenkes'},
+  {'name': 'UDD PMI Kabupaten Mempawah', 'district': 'Kabupaten Mempawah', 'hospital': 'PMI Kabupaten Mempawah', 'address': 'Jl. Daeng Manabon No. 34, Mempawah', 'phone': '(0561) 691221', 'source': 'PMI'},
+  {'name': 'UDD PMI Kabupaten Sanggau', 'district': 'Kabupaten Sanggau', 'hospital': 'PMI Kabupaten Sanggau', 'address': 'Jl. Jend. Sudirman No. 8, Sanggau', 'phone': '(0564) 23179', 'source': 'PMI'},
+  {'name': 'UDD PMI Kota Pontianak', 'district': 'Kota Pontianak', 'hospital': 'PMI Kota Pontianak', 'address': 'Jl. Ahmad Yani, Kel. Parit Tokaya, Pontianak Selatan', 'phone': '(0561) 734369', 'source': 'PMI'},
+  {'name': 'UDD PMI Kota Singkawang', 'district': 'Kota Singkawang', 'hospital': 'PMI Kota Singkawang', 'address': 'Jl. Dr. Soetomo No. 28, area RSUD Dr. Abdul Aziz', 'phone': '(0562) 631798', 'source': 'PMI'},
+  {'name': 'UTD RSUD Dr. Agoesdjam', 'district': 'Kabupaten Ketapang', 'hospital': 'RSUD Dr. Agoesdjam', 'source': 'Kemenkes'},
+  {'name': 'UTDRS Dr. Soedarso', 'district': 'Kota Pontianak', 'hospital': 'RSUD Dr. Soedarso', 'source': 'Kemenkes'},
+  {'name': 'UPDRS Sekadau', 'district': 'Kabupaten Sekadau', 'hospital': 'RSUD Sekadau', 'source': 'Kemenkes'},
 ];
 const List<String> kalbarTribes = ['Melayu', 'Dayak', 'Tionghoa'];
 
@@ -178,21 +176,23 @@ bool _hospitalBelongsToDistrict(String hospitalName, String districtName) {
   if (configuredDistrict != null) return configuredDistrict.trim().toLowerCase() == district;
   final keywords = switch (district) {
     'kabupaten sambas' => const ['sambas', 'pemangkat', 'teluk keramat'],
-    'kabupaten bengkayang' => const ['bengkayang', 'serukam'],
+    'kabupaten bengkayang' => const ['bengkayang', 'jacobus luna', 'bumi sebalo', 'serukam', 'jagoi babang'],
     'kabupaten landak' => const ['landak', 'ngabang'],
     'kabupaten mempawah' => const ['mempawah', 'rubini'],
     'kabupaten sanggau' => const ['sanggau', 'parindu', 'temenggung gergaji', 'naga lantai'],
-    'kabupaten ketapang' => const ['ketapang', 'agoesdjam'],
-    'kabupaten sintang' => const ['sintang', 'serawai', 'bujang dara'],
-    'kabupaten kapuas hulu' => const ['kapuas hulu', 'badau', 'putussibau', 'semitau'],
+    'kabupaten ketapang' => const ['ketapang', 'agoesdjam', 'sandai', 'rahadi osman', 'fatima'],
+    'kabupaten sintang' => const ['sintang', 'serawai', 'bujang dara', 'sudiyanto'],
+    'kabupaten kapuas hulu' => const ['kapuas hulu', 'badau', 'putussibau', 'semitau', 'diponegoro'],
     'kabupaten sekadau' => const ['sekadau'],
-    'kabupaten melawi' => const ['melawi', 'nanga pinoh', 'batu buil'],
+    'kabupaten melawi' => const ['melawi', 'nanga pinoh', 'batu buil', 'belimbing'],
     'kabupaten kayong utara' => const ['kayong utara', 'jamaludin', 'sukadana'],
-    'kabupaten kubu raya' => const ['kubu raya', 'rasau jaya'],
-    'kota pontianak' => const ['pontianak', 'kartika husada', 'rahadi osman', 'mohammad sutomo'],
-    'kota singkawang' => const ['singkawang', 'alverno'],
+    'kabupaten kubu raya' => const ['kubu raya', 'rasau jaya', 'kartika husada', 'tuan besar syarif idrus'],
+    'kota pontianak' => const ['pontianak', 'soedarso', 'sultan syarif mohammad alkadrie', 'pontianak utara', 'mohammad sutomo'],
+    'kota singkawang' => const ['singkawang', 'abdul aziz', 'alverno', 'harapan bersama', 'vincentius', 'wempe'],
     _ => const <String>[],
   };
+  if (district == 'kota pontianak' && name.contains('rahadi osman')) return false;
+  if (district == 'kabupaten ketapang' && name.contains('kartika husada')) return false;
   return keywords.any(name.contains);
 }
 
@@ -6759,6 +6759,10 @@ class RandomPage extends StatelessWidget {
       Navigator.push(context, MaterialPageRoute(builder: (_) => const PantunPage()));
       return;
     }
+    if (action == 'kalapar') {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const KalaparPage()));
+      return;
+    }
     if (action == 'url') {
       final uri = Uri.tryParse(item['target'] ?? '');
       if (uri != null && uri.scheme == 'https' && uri.host.isNotEmpty) {
@@ -6787,6 +6791,9 @@ class RandomPage extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
         children: [
+          _KalaparLaunchCard(onTap: () => Navigator.push(
+            context, MaterialPageRoute(builder: (_) => const KalaparPage()))),
+          const SizedBox(height: 14),
           GridView.count(
             crossAxisCount: 2,
             crossAxisSpacing: 12,
@@ -6815,6 +6822,253 @@ class RandomPage extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+class _KalaparLaunchCard extends StatelessWidget {
+  final VoidCallback onTap;
+  const _KalaparLaunchCard({required this.onTap});
+  @override
+  Widget build(BuildContext context) => Material(
+    color: const Color(0xFF153D2B), borderRadius: BorderRadius.circular(22),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(onTap: onTap, child: Container(
+      padding: const EdgeInsets.all(18),
+      decoration: const BoxDecoration(gradient: LinearGradient(
+        begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [Color(0xFF238A56), Color(0xFF103A2B)])),
+      child: Row(children: [
+        Container(width: 58, height: 58,
+          decoration: BoxDecoration(color: Colors.white.withValues(alpha: .14),
+            borderRadius: BorderRadius.circular(17)),
+          child: const Icon(Icons.delivery_dining_rounded, color: Colors.white, size: 34)),
+        const SizedBox(width: 14),
+        const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('KALAPAR', style: TextStyle(color: Colors.white, fontSize: 22,
+            letterSpacing: .6, fontWeight: FontWeight.w900)),
+          SizedBox(height: 3),
+          Text('Lapar? Kite Antar!', style: TextStyle(color: Color(0xFFE5F5E9),
+            fontSize: 13, fontWeight: FontWeight.w800)),
+          SizedBox(height: 3),
+          Text('Jelajahi kuliner lokal Kalimantan Barat',
+            style: TextStyle(color: Colors.white70, fontSize: 11.5)),
+        ])),
+        const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 23),
+      ]),
+    )),
+  );
+}
+
+class KalaparPage extends StatefulWidget {
+  const KalaparPage({super.key});
+  @override
+  State<KalaparPage> createState() => _KalaparPageState();
+}
+
+class _KalaparPageState extends State<KalaparPage> {
+  final TextEditingController _search = TextEditingController();
+  static const _green = Color(0xFF167447);
+  static const _categories = ['Semua', 'Nasi & Lauk', 'Ayam', 'Seafood', 'Bakso & Mie', 'Minuman', 'Kopi', 'Jajanan Lokal', 'Kuliner Kalbar'];
+  String _category = 'Semua';
+  @override
+  void dispose() { _search.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Scaffold(
+      backgroundColor: dark ? const Color(0xFF101713) : const Color(0xFFF6F8F6),
+      body: SafeArea(child: CustomScrollView(slivers: [
+        SliverAppBar(
+          pinned: true, expandedHeight: 178, backgroundColor: _green,
+          foregroundColor: Colors.white,
+          title: const Text('KALAPAR', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .7)),
+          flexibleSpace: FlexibleSpaceBar(background: Container(
+            padding: const EdgeInsets.fromLTRB(20, 92, 20, 18),
+            decoration: const BoxDecoration(gradient: LinearGradient(
+              begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [Color(0xFF238A56), Color(0xFF103C2B)])),
+            child: const Align(alignment: Alignment.bottomLeft, child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Lapar? Kite Antar!', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900)),
+                SizedBox(height: 4),
+                Text('Pesan kuliner lokal dari usaha sekitar Kalbar.', style: TextStyle(color: Colors.white70, fontSize: 12.5)),
+              ],
+            )),
+          )),
+        ),
+        SliverToBoxAdapter(child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+          child: TextField(
+            controller: _search, onChanged: (_) => setState(() {}),
+            style: const TextStyle(fontWeight: FontWeight.w600),
+            decoration: InputDecoration(
+              hintText: 'Cari makanan atau nama toko...',
+              prefixIcon: const Icon(Icons.search_rounded),
+              filled: true, fillColor: Theme.of(context).colorScheme.surface,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+            ),
+          ),
+        )),
+        SliverToBoxAdapter(child: SizedBox(height: 46, child: ListView.separated(
+          padding: const EdgeInsets.symmetric(horizontal: 16), scrollDirection: Axis.horizontal,
+          itemCount: _categories.length, separatorBuilder: (_, __) => const SizedBox(width: 8),
+          itemBuilder: (context, index) {
+            final item = _categories[index]; final selected = _category == item;
+            return ChoiceChip(
+              label: Text(item, style: TextStyle(fontWeight: FontWeight.w800,
+                color: selected ? Colors.white : Theme.of(context).colorScheme.onSurface)),
+              selected: selected, selectedColor: _green,
+              onSelected: (_) => setState(() => _category = item),
+            );
+          },
+        ))),
+        SliverToBoxAdapter(child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 10),
+          child: Row(children: [
+            const Expanded(child: Text('Tempat makan pilihan', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900))),
+            Text('Kalimantan Barat', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700,
+              color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          ]),
+        )),
+        StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: _db.collection('kalapar_stores').where('isApproved', isEqualTo: true).snapshots(),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) return const SliverToBoxAdapter(child: _KalaparEmpty(message: 'Toko belum dapat dimuat. Periksa koneksi atau konfigurasi database.'));
+            if (snapshot.connectionState == ConnectionState.waiting) return const SliverToBoxAdapter(
+              child: Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())));
+            final query = _search.text.trim().toLowerCase();
+            final stores = (snapshot.data?.docs ?? []).where((doc) {
+              final d = doc.data();
+              final name = (d['name'] ?? d['storeName'] ?? '').toString().toLowerCase();
+              final district = (d['district'] ?? '').toString().toLowerCase();
+              final description = (d['description'] ?? '').toString().toLowerCase();
+              return (query.isEmpty || name.contains(query) || district.contains(query) || description.contains(query))
+                  && (_category == 'Semua' || (d['category'] ?? '').toString().toLowerCase().contains(_category.toLowerCase()));
+            }).toList();
+            if (stores.isEmpty) return SliverToBoxAdapter(child: _KalaparEmpty(
+              message: query.isEmpty ? 'Toko mitra yang sudah disetujui akan muncul di sini.' : 'Tidak ada toko yang cocok dengan pencarianmu.'));
+            return SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 26),
+              sliver: SliverList(delegate: SliverChildBuilderDelegate((context, index) {
+                final doc = stores[index]; final data = doc.data();
+                final image = _normalizeImageUrl((data['imageUrl'] ?? data['photoUrl'] ?? '').toString());
+                final name = (data['name'] ?? data['storeName'] ?? 'Toko Kalapar').toString();
+                final district = (data['district'] ?? 'Kalimantan Barat').toString();
+                final open = data['isOpen'] == true;
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 13), elevation: 0,
+                  color: Theme.of(context).colorScheme.surface,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18),
+                    side: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: .65))),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => Navigator.push(context, MaterialPageRoute(
+                      builder: (_) => KalaparStorePage(storeId: doc.id, store: data)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      SizedBox(height: 142, width: double.infinity,
+                        child: image.isEmpty
+                          ? Container(color: const Color(0xFFE4F1E8), child: const Icon(Icons.restaurant_rounded, color: _green, size: 48))
+                          : CachedNetworkImage(imageUrl: image, fit: BoxFit.cover,
+                              errorWidget: (_, __, ___) => Container(color: const Color(0xFFE4F1E8), child: const Icon(Icons.restaurant_rounded, color: _green, size: 48)))),
+                      Padding(padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(children: [
+                            Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900))),
+                            Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                              decoration: BoxDecoration(color: open ? const Color(0xFFE4F5EA) : const Color(0xFFFFF0E7),
+                                borderRadius: BorderRadius.circular(30)),
+                              child: Text(open ? 'BUKA' : 'TUTUP', style: TextStyle(fontSize: 9,
+                                fontWeight: FontWeight.w900, color: open ? _green : const Color(0xFFB65A24)))),
+                          ]),
+                          const SizedBox(height: 5),
+                          Text((data['description'] ?? 'Kuliner lokal Kalimantan Barat').toString(),
+                            maxLines: 2, overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, height: 1.4, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                          const SizedBox(height: 7),
+                          Row(children: [
+                            const Icon(Icons.location_on_outlined, size: 15, color: _green),
+                            const SizedBox(width: 4),
+                            Expanded(child: Text(district, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+                            const Text('Lihat menu  ›', style: TextStyle(color: _green, fontSize: 11, fontWeight: FontWeight.w900)),
+                          ]),
+                        ]),
+                      ),
+                    ]),
+                  ),
+                );
+              }, childCount: stores.length)),
+            );
+          },
+        ),
+      ])),
+    );
+  }
+}
+
+class _KalaparEmpty extends StatelessWidget {
+  final String message;
+  const _KalaparEmpty({required this.message});
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(26, 34, 26, 44),
+    child: Column(children: [
+      const Icon(Icons.storefront_outlined, size: 42, color: Color(0xFF167447)),
+      const SizedBox(height: 10),
+      Text(message, textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 13, height: 1.5, fontWeight: FontWeight.w600)),
+    ]),
+  );
+}
+
+class KalaparStorePage extends StatelessWidget {
+  final String storeId;
+  final Map<String, dynamic> store;
+  const KalaparStorePage({super.key, required this.storeId, required this.store});
+  @override
+  Widget build(BuildContext context) {
+    final name = (store['name'] ?? store['storeName'] ?? 'Toko Kalapar').toString();
+    final image = _normalizeImageUrl((store['imageUrl'] ?? store['photoUrl'] ?? '').toString());
+    return BackPage(title: name, child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: _db.collection('kalapar_products').where('storeId', isEqualTo: storeId)
+        .where('isActive', isEqualTo: true).snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) return const Center(child: Text('Menu belum dapat dimuat.'));
+        if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+        final products = snapshot.data?.docs ?? [];
+        return ListView(padding: const EdgeInsets.fromLTRB(16, 10, 16, 24), children: [
+          ClipRRect(borderRadius: BorderRadius.circular(18), child: SizedBox(height: 150,
+            child: image.isEmpty
+              ? Container(color: const Color(0xFFE4F1E8), child: const Icon(Icons.restaurant, color: Color(0xFF167447), size: 54))
+              : CachedNetworkImage(imageUrl: image, fit: BoxFit.cover))),
+          const SizedBox(height: 12),
+          Text(name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+          Text((store['address'] ?? store['district'] ?? 'Kalimantan Barat').toString(),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 18),
+          const Text('Menu tersedia', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          if (products.isEmpty) const Padding(padding: EdgeInsets.all(24),
+            child: Text('Menu toko ini belum tersedia.', textAlign: TextAlign.center))
+          else ...products.map((doc) {
+            final item = doc.data(); final photo = _normalizeImageUrl((item['imageUrl'] ?? '').toString());
+            final price = item['price'];
+            final priceLabel = price is num ? 'Rp ${price.toStringAsFixed(0)}' : 'Harga belum diatur';
+            return Card(elevation: 0, margin: const EdgeInsets.only(top: 10), child: ListTile(
+              contentPadding: const EdgeInsets.all(10),
+              leading: SizedBox(width: 64, height: 64, child: ClipRRect(borderRadius: BorderRadius.circular(12),
+                child: photo.isEmpty ? Container(color: const Color(0xFFE4F1E8),
+                  child: const Icon(Icons.fastfood, color: Color(0xFF167447)))
+                  : CachedNetworkImage(imageUrl: photo, fit: BoxFit.cover))),
+              title: Text((item['name'] ?? 'Menu').toString(), style: const TextStyle(fontWeight: FontWeight.w900)),
+              subtitle: Text((item['description'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis),
+              trailing: Text(priceLabel, style: const TextStyle(color: Color(0xFF167447), fontWeight: FontWeight.w900)),
+            ));
+          }),
+        ]);
+      },
+    ));
   }
 }
 
@@ -8457,34 +8711,13 @@ class _DonorFormState extends State<DonorForm> {
   }
 
   List<String> _donorLocationOptions() {
-    if (district.trim().isEmpty || hospital.trim().isEmpty) return const [];
-    String key(String value) => value.toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim()
-        .replaceFirst(RegExp(r'^(rsud|rs umum daerah|rs|rumah sakit)\s+'), '');
-    final selectedHospital = key(hospital);
+    if (district.trim().isEmpty) return const [];
     final selectedDistrict = district.trim().toLowerCase();
-    if (selectedDistrict == 'kota pontianak') {
-      return kalbarDonorLocations
-          .where((entry) => (entry['district'] ?? '').trim().toLowerCase() == selectedDistrict)
-          .map((entry) => entry['name']!).toSet().toList()..sort();
-    }
-    if (selectedDistrict == 'kabupaten sambas') {
-      final area = selectedHospital.contains('pemangkat')
-          ? 'pemangkat'
-          : selectedHospital.contains('teluk keramat') ? 'teluk keramat' : 'sambas';
-      return kalbarDonorLocations.where((entry) =>
-          (entry['district'] ?? '').trim().toLowerCase() == selectedDistrict &&
-          (entry['area'] ?? '').trim().toLowerCase() == area)
-          .map((entry) => entry['name']!).toSet().toList()..sort();
-    }
-    return kalbarDonorLocations.where((entry) {
-      if ((entry['district'] ?? '').trim().toLowerCase() != selectedDistrict) return false;
-      final related = key(entry['hospital'] ?? '');
-      return related.isNotEmpty &&
-          (related == selectedHospital || related.contains(selectedHospital) || selectedHospital.contains(related));
-    }).map((entry) => entry['name']!).toSet().toList()..sort();
+    return kalbarDonorLocations
+        .where((entry) => (entry['district'] ?? '').trim().toLowerCase() == selectedDistrict)
+        .map((entry) => entry['name']!)
+        .toList()
+      ..sort();
   }
 
   Future<void> _pickDonorLocation() async {
@@ -8493,14 +8726,14 @@ class _DonorFormState extends State<DonorForm> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(hospital.isEmpty
             ? 'Pilih rumah sakit tujuan terlebih dahulu.'
-            : 'Belum ada unit UTD/PMI terverifikasi untuk $hospital.'),
+            : 'Belum ada unit donor yang tercantum pada direktori resmi untuk $district. Hubungi PMI/rumah sakit setempat untuk konfirmasi.'),
       ));
       return;
     }
     final value = await _showKalbarPicker(
       context,
       title: 'Pilih tempat donor darah',
-      hint: 'Cari nama UTD / PMI / unit donor...',
+      hint: 'Cari unit donor resmi di kabupaten/kota ini...',
       options: options,
       selected: donorLocation,
     );
