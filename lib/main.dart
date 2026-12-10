@@ -6687,13 +6687,16 @@ class RandomPage extends StatelessWidget {
   }) {
     final theme = Theme.of(context);
     final isQuran = icon == CupertinoIcons.moon_stars_fill;
-    // Prefer admin-configured images; fall back to a relevant Wikimedia Commons photo.
+    final isDelivery = icon == Icons.delivery_dining_rounded;
+    // Prefer admin-configured artwork. KALAPAR uses its green icon fallback until artwork is uploaded.
     final effectiveImageUrl = imageUrl.trim().isNotEmpty
         ? imageUrl.trim()
-        : isQuran
-            ? 'https://commons.wikimedia.org/wiki/Special:FilePath/Islamic%20geometric%20patterns.jpg'
-            : 'https://commons.wikimedia.org/wiki/Special:FilePath/Tarian_dan_pakaian_khas_kalimantan.jpg';
-    final accent = isQuran ? const Color(0xFF56B6A5) : const Color(0xFF8B9BE8);
+        : isDelivery
+            ? ''
+            : isQuran
+                ? 'https://commons.wikimedia.org/wiki/Special:FilePath/Islamic%20geometric%20patterns.jpg'
+                : 'https://commons.wikimedia.org/wiki/Special:FilePath/Tarian_dan_pakaian_khas_kalimantan.jpg';
+    final accent = isQuran ? const Color(0xFF56B6A5) : isDelivery ? const Color(0xFF238A56) : const Color(0xFF8B9BE8);
     return Material(
       color: theme.colorScheme.surfaceContainerHighest,
       borderRadius: BorderRadius.circular(22),
@@ -10649,7 +10652,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   if (courierStatus == 'active')
                     _profileTile(Icons.delivery_dining_rounded, 'Akun Kurir Aktif', 'Pendaftaran kurir telah disetujui', null, showDivider: false)
                   else
-                    _profileTile(Icons.moped_outlined,
+                    _profileTile(Icons.delivery_dining_rounded,
                       courierStatus == 'pending' ? 'Pendaftaran Kurir Diproses' : 'Daftar Menjadi Kurir',
                       courierStatus == 'pending' ? 'Menunggu pemeriksaan admin' : 'Ajukan pendaftaran sebagai kurir KALAPAR',
                       courierStatus == 'pending' ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const KalaparApplicationPage(initialStoreMode: false))),
