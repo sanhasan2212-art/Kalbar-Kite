@@ -565,6 +565,22 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // KALAPAR catalog: only approved stores and active products are exposed
+    // by the customer app. Catalog writes stay admin-only until merchant
+    // onboarding and ownership verification are deployed.
+    match /kalapar_stores/{storeId} {
+      allow read: if signedIn() && resource.data.isApproved == true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /kalapar_products/{productId} {
+      allow read: if signedIn()
+        && resource.data.isActive == true
+        && exists(/databases/$(database)/documents/kalapar_stores/$(resource.data.storeId))
+        && get(/databases/$(database)/documents/kalapar_stores/$(resource.data.storeId)).data.isApproved == true;
+      allow create, update, delete: if isAdmin();
+    }
+
     // ------------------------------------------------------------
     // Blood donation posts
     // ------------------------------------------------------------
