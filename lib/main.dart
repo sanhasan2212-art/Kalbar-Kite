@@ -7472,7 +7472,7 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
             const SizedBox(height: 24),
             const Text('Ulasan pelanggan', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
             StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-              stream: _db.collection('kalapar_reviews').where('productId', isEqualTo: widget.productId).snapshots(),
+              stream: _db.collection('kalapar_reviews').where('productId', isEqualTo: widget.productId).where('isHidden', isEqualTo: false).snapshots(),
               builder: (context, snap) {
                 final rows = (snap.data?.docs ?? []).where((x) => x.data()['isHidden'] != true).toList();
                 if (rows.isEmpty) return const Text('Belum ada ulasan.');
