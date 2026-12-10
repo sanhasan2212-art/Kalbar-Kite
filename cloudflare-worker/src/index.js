@@ -185,6 +185,10 @@ if(path==="public-settings"&&method==="GET"){
     })):[],
     randomBanner:data.randomBanner&&typeof data.randomBanner==="object"?{title:String(data.randomBanner.title||""),subtitle:String(data.randomBanner.subtitle||""),imageUrl:String(data.randomBanner.imageUrl||""),target:String(data.randomBanner.target||"")}:{title:"Layanan Publik Kalimantan Barat",subtitle:"Informasi dan layanan untuk masyarakat.",imageUrl:"",target:""},
     kalaparCardImageUrl:String(data.kalaparCardImageUrl||""),
+    kalaparFreeShippingEnabled:data.kalaparFreeShippingEnabled!==false,
+    kalaparFreeShippingMinSpend:Number(data.kalaparFreeShippingMinSpend||0),
+    kalaparFreeShippingMaxSubsidy:Number(data.kalaparFreeShippingMaxSubsidy||0),
+    kalaparCategories:Array.isArray(data.kalaparCategories)?data.kalaparCategories.slice(0,20).map(x=>String(x).slice(0,32)):["Nasi & Lauk","Ayam","Seafood","Bakso & Mie","Minuman","Kopi","Jajanan Lokal","Kuliner Kalbar"],
     eventFallbackImageUrl:String(data.eventFallbackImageUrl||""),
     exploreCards:Array.isArray(data.exploreCards)?data.exploreCards.slice(0,12).map((card,index)=>({id:String(card?.id||("explore_"+(index+1))),title:String(card?.title||""),subtitle:String(card?.subtitle||""),imageUrl:String(card?.imageUrl||""),icon:String(card?.icon||"compass")})):[]
   }});
@@ -263,6 +267,23 @@ if(path==="public-settings"&&method==="PATCH"){
     if(imageUrl&&(!imageUrl.startsWith("https://res.cloudinary.com/nviwtrl2/")||imageUrl.length>2048))throw Object.assign(Error("Gambar banner harus diunggah melalui dashboard Worker."),{status:400});
     if(target&&(!/^https:\/\//i.test(target)||target.length>2048))throw Object.assign(Error("Tautan banner harus menggunakan HTTPS."),{status:400});
     updates.randomBanner={title,subtitle,imageUrl,target};
+  }
+  if(Object.prototype.hasOwnProperty.call(input,"kalaparFreeShippingEnabled")){
+    if(typeof input.kalaparFreeShippingEnabled!=="boolean")throw Object.assign(Error("Status gratis ongkir harus boolean."),{status:400});
+    updates.kalaparFreeShippingEnabled=input.kalaparFreeShippingEnabled;
+  }
+  for(const key of ["kalaparFreeShippingMinSpend","kalaparFreeShippingMaxSubsidy"]){
+    if(Object.prototype.hasOwnProperty.call(input,key)){
+      const value=Number(input[key]);
+      if(!Number.isSafeInteger(value)||value<0||value>100000000)throw Object.assign(Error("Nilai subsidi ongkir tidak valid."),{status:400});
+      updates[key]=value;
+    }
+  }
+  if(Object.prototype.hasOwnProperty.call(input,"kalaparCategories")){
+    if(!Array.isArray(input.kalaparCategories)||input.kalaparCategories.length>20)throw Object.assign(Error("Kategori maksimal 20 item."),{status:400});
+    const categories=input.kalaparCategories.map(x=>String(x).trim());
+    if(categories.some(x=>!x||x.length>32)||new Set(categories.map(x=>x.toLowerCase())).size!==categories.length)throw Object.assign(Error("Nama kategori harus unik dan maksimal 32 karakter."),{status:400});
+    updates.kalaparCategories=categories;
   }
   if(Object.prototype.hasOwnProperty.call(input,"kalaparCardImageUrl")){
     const imageUrl=String(input.kalaparCardImageUrl||"").trim();
