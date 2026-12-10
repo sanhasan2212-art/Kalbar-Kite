@@ -7496,9 +7496,10 @@ class KalaparCartPage extends StatefulWidget {
 class _KalaparCartPageState extends State<KalaparCartPage> {
   final _address = TextEditingController();
   final _note = TextEditingController();
+  final _voucher = TextEditingController();
   bool _sending = false;
   @override
-  void dispose() { _address.dispose(); _note.dispose(); super.dispose(); }
+  void dispose() { _address.dispose(); _note.dispose(); _voucher.dispose(); super.dispose(); }
   Future<void> _checkout(List<Map<String,dynamic>> items) async {
     final user = _auth.currentUser;
     if (user == null) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Masuk akun untuk memesan.'))); return; }
@@ -7512,15 +7513,27 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
     final total = subtotal + shippingFee;
     setState(() => _sending = true);
     try {
-      await _db.collection('kalapar_orders').add({
-        'customerUid':user.uid,'ownerUid':items.first['ownerUid'] ?? '',
-        'storeId':items.first['storeId'],'storeName':items.first['storeName'] ?? '',
-        'items':items,'subtotal':subtotal,'shippingFee':shippingFee,'total':total,
-        'address':_address.text.trim(),'courierNote':_note.text.trim(),
-        'paymentMethod':'cod','status':'pending','createdAt':FieldValue.serverTimestamp(),
-      });
+      final token = await user.getIdToken();
+      if (token == null || token.isEmpty) throw Exception('Sesi login tidak valid. Silakan masuk ulang.');
+      final response = await http.post(
+        Uri.parse('https://kalbarkite.dcxcomunity.my.id/api/kalapar-checkout'),
+        headers: {'Authorization':'Bearer $token','Content-Type':'application/json'},
+        body: jsonEncode({
+          'items': items.map((x) => {'productId':x['productId'],'quantity':x['quantity']}).toList(),
+          'address':_address.text.trim(),'courierNote':_note.text.trim(),
+          'voucherCode':_voucher.text.trim().toUpperCase(),
+        }),
+      ).timeout(const Duration(seconds: 25));
+      final result = jsonDecode(response.body) as Map<String,dynamic>;
+      if (response.statusCode < 200 || response.statusCode >= 300 || result['ok'] != true) {
+        throw Exception((result['error'] ?? result['message'] ?? 'Checkout gagal.').toString());
+      }
       KalaparCartState.items.value = [];
-      if (mounted) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pesanan dibuat. Bayar tunai saat diterima.'))); Navigator.pop(context); }
+      if (mounted) {
+        final paid = (result['total'] as num?)?.toInt() ?? total;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Pesanan dibuat. Total Rp '+paid.toString()+'. Bayar tunai saat diterima.')));
+        Navigator.pop(context);
+      }
     } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal membuat pesanan: $e'))); }
     finally { if (mounted) setState(() => _sending = false); }
   }
@@ -7549,6 +7562,10 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
             TextField(controller: _address, maxLines: 2, decoration: const InputDecoration(hintText: 'Alamat lengkap', border: OutlineInputBorder())),
             const SizedBox(height: 12), const Text('Catatan untuk Kurir'),
             TextField(controller: _note, decoration: const InputDecoration(hintText: 'Opsional', border: OutlineInputBorder())),
+            const SizedBox(height: 12),
+            const Text('Voucher dari owner', style: TextStyle(fontWeight: FontWeight.w900)),
+            TextField(controller: _voucher, textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(hintText: 'Masukkan kode voucher (opsional)', border: OutlineInputBorder())),
             ListTile(
               leading: const Icon(Icons.local_shipping_outlined),
               title: Text(freeShipping ? 'Subsidi ongkir owner aktif' : 'Biaya pengantaran'),
