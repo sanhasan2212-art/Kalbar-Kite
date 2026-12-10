@@ -7760,7 +7760,11 @@ class _KalaparPageState extends State<KalaparPage> {
             if (!snap.hasData || snap.data!.docs.isEmpty) return const SizedBox.shrink();
             final products = snap.data!.docs.where((x) {
               final p=x.data(); final q=_search.text.trim().toLowerCase();
-              return q.isEmpty || (p['name']??'').toString().toLowerCase().contains(q) || (p['category']??'').toString().toLowerCase().contains(q);
+              final categoryMatches = _category == 'Semua' ||
+                  (p['category'] ?? '').toString().toLowerCase().contains(_category.toLowerCase());
+              return categoryMatches && (q.isEmpty ||
+                  (p['name']??'').toString().toLowerCase().contains(q) ||
+                  (p['category']??'').toString().toLowerCase().contains(q));
             }).toList();
             if(products.isEmpty) return const SizedBox.shrink();
             return ListView.separated(
