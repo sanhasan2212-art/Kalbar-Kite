@@ -7424,7 +7424,9 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
   Widget build(BuildContext context) {
     final p = widget.product;
     final name = (p['name'] ?? 'Menu').toString();
-    final price = (p['price'] as num?)?.toInt() ?? 0;
+    final originalPrice = (p['price'] as num?)?.toInt() ?? 0;
+    final discountPercent = ((p['discountPercent'] as num?)?.toInt() ?? 0).clamp(0, 90);
+    final price = (originalPrice * (100 - discountPercent) / 100).round();
     final image = _normalizeImageUrl((p['imageUrl'] ?? '').toString());
     return Scaffold(
       body: CustomScrollView(slivers: [
@@ -7441,7 +7443,15 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
         SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(18), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
-            Text('Rp ' + price.toString(), style: const TextStyle(fontSize: 21, color: Color(0xFF167447), fontWeight: FontWeight.w900)),
+            Row(children: [
+              Text('Rp ' + price.toString(), style: const TextStyle(fontSize: 21, color: Color(0xFF167447), fontWeight: FontWeight.w900)),
+              if (discountPercent > 0) ...[
+                const SizedBox(width: 8),
+                Text('Rp ' + originalPrice.toString(), style: const TextStyle(decoration: TextDecoration.lineThrough, color: Colors.grey)),
+                const SizedBox(width: 6),
+                Text('Diskon ' + discountPercent.toString() + '%', style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w900)),
+              ],
+            ]),
             const SizedBox(height: 8), Text((p['description'] ?? '').toString()),
             const SizedBox(height: 14),
             StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
@@ -7456,7 +7466,7 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
               onPressed: () {
                 KalaparCartState.add({'productId':widget.productId,'storeId':p['storeId'] ?? '',
                   'ownerUid':p['ownerUid'] ?? '', 'storeName':p['storeName'] ?? 'Toko KALAPAR',
-                  'name':name,'price':price,'imageUrl':image});
+                  'name':name,'price':price,'originalPrice':originalPrice,'discountPercent':discountPercent,'imageUrl':image});
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ditambahkan ke keranjang.')));
               }, icon: const Icon(Icons.add_shopping_cart), label: const Text('Tambah ke Keranjang'))),
             const SizedBox(height: 24),
