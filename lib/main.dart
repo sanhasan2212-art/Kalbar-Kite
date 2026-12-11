@@ -8321,6 +8321,7 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
                       ),
                     ),
                   ),
+                ),
                 ]);
               },
             ),
