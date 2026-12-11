@@ -7496,11 +7496,14 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
               }),
             const SizedBox(height: 14),
             SizedBox(width: double.infinity, child: FilledButton.icon(
-              onPressed: () {
-                KalaparCartState.add({'productId':widget.productId,'storeId':p['storeId'] ?? '',
-                  'ownerUid':p['ownerUid'] ?? '', 'storeName':p['storeName'] ?? 'Toko KALAPAR',
+              onPressed: () async {
+                final storeId = (p['storeId'] ?? '').toString();
+                final storeSnap = await _db.collection('kalapar_stores').doc(storeId).get();
+                final storeData = storeSnap.data() ?? <String,dynamic>{};
+                KalaparCartState.add({'productId':widget.productId,'storeId':storeId,
+                  'ownerUid':p['ownerUid'] ?? '', 'storeName':storeData['name'] ?? storeData['storeName'] ?? p['storeName'] ?? 'Toko KALAPAR',
                   'name':name,'price':price,'originalPrice':originalPrice,'discountPercent':discountPercent,'imageUrl':image});
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ditambahkan ke keranjang.')));
+                if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ditambahkan ke keranjang.')));
               }, icon: const Icon(Icons.add_shopping_cart), label: const Text('Tambah ke Keranjang'))),
             const SizedBox(height: 24),
             const Text('Ulasan pelanggan', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
