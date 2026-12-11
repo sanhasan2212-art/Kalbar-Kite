@@ -8376,6 +8376,8 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
   final _address = TextEditingController();
   final _note = TextEditingController();
   final _voucher = TextEditingController();
+  double _distanceKm = 0;
+  bool _quoteLoading = false;
   String? _selectedStoreId;
   int _voucherDiscountPreview = 0;
   bool _sending = false;
