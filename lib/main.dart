@@ -7585,9 +7585,10 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
     if (items.map((x) => x['storeId']).toSet().length != 1) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Checkout satu toko per pesanan.'))); return; }
     final subtotal = items.fold<int>(0, (sum,x) => sum + ((x['price'] as num?)?.toInt() ?? 0) * (x['quantity'] as int? ?? 1));
     final eligibleForFreeShipping = Store.kalaparFreeShippingEnabled && subtotal >= Store.kalaparFreeShippingMinSpend;
-    final shippingFee = eligibleForFreeShipping
-        ? (Store.kalaparBaseShippingFee - Store.kalaparFreeShippingMaxSubsidy).clamp(0, Store.kalaparBaseShippingFee)
-        : Store.kalaparBaseShippingFee;
+    final shippingSubsidy = eligibleForFreeShipping
+        ? Store.kalaparFreeShippingMaxSubsidy.clamp(0, Store.kalaparBaseShippingFee)
+        : 0;
+    final shippingFee = (Store.kalaparBaseShippingFee - shippingSubsidy).clamp(0, Store.kalaparBaseShippingFee);
     final total = subtotal + shippingFee;
     setState(() => _sending = true);
     try {
@@ -7624,10 +7625,12 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
         final activeStoreId = storeIds.contains(_selectedStoreId) ? _selectedStoreId! : (storeIds.isEmpty ? '' : storeIds.first);
         final activeItems = items.where((x) => (x['storeId'] ?? '').toString() == activeStoreId).toList();
         final subtotal = activeItems.fold<int>(0, (sum,x) => sum + ((x['price'] as num?)?.toInt() ?? 0) * (x['quantity'] as int? ?? 1));
-        final freeShipping = Store.kalaparFreeShippingEnabled && subtotal >= Store.kalaparFreeShippingMinSpend;
-        final shippingFee = freeShipping
-            ? (Store.kalaparBaseShippingFee - Store.kalaparFreeShippingMaxSubsidy).clamp(0, Store.kalaparBaseShippingFee)
-            : Store.kalaparBaseShippingFee;
+        final eligibleForFreeShipping = Store.kalaparFreeShippingEnabled && subtotal >= Store.kalaparFreeShippingMinSpend;
+        final shippingSubsidy = eligibleForFreeShipping
+            ? Store.kalaparFreeShippingMaxSubsidy.clamp(0, Store.kalaparBaseShippingFee)
+            : 0;
+        final shippingFee = (Store.kalaparBaseShippingFee - shippingSubsidy).clamp(0, Store.kalaparBaseShippingFee);
+        final freeShipping = eligibleForFreeShipping && shippingFee == 0;
         final total = subtotal + shippingFee;
         return ListView(padding: const EdgeInsets.all(16), children: [
           if (items.isEmpty) const _KalaparEmpty(message: 'Keranjang masih kosong.'),
@@ -7676,7 +7679,32 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
             const SizedBox(height: 12),
             const Text('Voucher dari owner', style: TextStyle(fontWeight: FontWeight.w900)),
             TextField(controller: _voucher, textCapitalization: TextCapitalization.characters,
+              onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(hintText: 'Masukkan kode voucher (opsional)', border: OutlineInputBorder())),
+            StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+              stream: _db.collection('kalapar_vouchers').where('isActive', isEqualTo: true).snapshots(),
+              builder: (context, voucherSnap) {
+                final vouchers = voucherSnap.data?.docs ?? [];
+                if (vouchers.isEmpty) return const SizedBox.shrink();
+                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const SizedBox(height: 8),
+                  const Text('Voucher dari owner', style: TextStyle(fontWeight: FontWeight.w900)),
+                  ...vouchers.map((doc) {
+                    final v = doc.data();
+                    final code = (v['code'] ?? '').toString();
+                    final label = v['type'] == 'percent' ? '${v['value'] ?? 0}% OFF' : 'Potongan Rp ${v['value'] ?? 0}';
+                    return ListTile(
+                      dense: true, leading: const Icon(Icons.confirmation_num_outlined, color: Colors.red),
+                      title: Text(code, style: const TextStyle(fontWeight: FontWeight.w900)),
+                      subtitle: Text('$label · Min. belanja Rp ${v['minimumSpend'] ?? 0}'),
+                      trailing: TextButton(onPressed: () { _voucher.text = code; setState(() {}); },
+                        child: Text(_voucher.text.toUpperCase() == code.toUpperCase() ? 'Dipilih' : 'Pakai')),
+                    );
+                  }),
+                ]);
+              },
+            ),
+            const Text('Potongan voucher dihitung dan divalidasi server saat pesanan dibuat.', style: TextStyle(fontSize: 11, color: Colors.grey)),
             ListTile(
               leading: const Icon(Icons.local_shipping_outlined),
               title: Text(freeShipping ? 'Subsidi ongkir owner aktif' : 'Biaya pengantaran'),
