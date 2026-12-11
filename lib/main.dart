@@ -7944,8 +7944,7 @@ class _KalaparPageState extends State<KalaparPage> {
                         const SizedBox(height: 5),
                         Text((promo['buttonText']??'Lihat promo').toString()+'  →',style:const TextStyle(color:Color(0xFF167447),fontSize:11,fontWeight:FontWeight.w900)),
                       ]))),
-                  ]))),
-                );
+                  ])));
               },
             );
           },
