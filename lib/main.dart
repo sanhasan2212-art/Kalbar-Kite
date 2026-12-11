@@ -7767,6 +7767,10 @@ class _KalaparPageState extends State<KalaparPage> {
   static const _green = Color(0xFF167447);
   List<String> get _categories => ['Semua', ...Store.kalaparCategories];
   String _category = 'Semua';
+  Future<void> _toggleFavorite(String id) async {
+    await KalaparCartState.toggleFavorite(id);
+    if (mounted) setState(() {});
+  }
   @override
   void initState() { super.initState(); KalaparCartState.loadFavorites(); }
   @override
@@ -8000,16 +8004,27 @@ class _KalaparPageState extends State<KalaparPage> {
               itemCount:products.length, separatorBuilder:(_,__)=>const SizedBox(width:10),
               itemBuilder:(context,i){
                 final doc=products[i], p=doc.data(); final image=_normalizeImageUrl((p['imageUrl']??'').toString());
+                final rawPrice=(p['price'] as num?)?.toInt()??0;
+                final discount=((p['discountPercent'] as num?)?.toInt()??0).clamp(0,90);
+                final finalPrice=(rawPrice*(100-discount)/100).round();
                 return SizedBox(width:156, child: Card(clipBehavior:Clip.antiAlias, elevation:0,
                   child: InkWell(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>KalaparProductPage(productId:doc.id,product:p))),
                     child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                      Expanded(child:image.isEmpty?Container(color:const Color(0xFFE4F1E8),child:const Center(child:Icon(Icons.fastfood,color:Color(0xFF167447),size:40))):CachedNetworkImage(imageUrl:image,fit:BoxFit.cover,width:double.infinity)),
+                      Expanded(child:Stack(fit:StackFit.expand,children:[
+                        image.isEmpty?Container(color:const Color(0xFFE4F1E8),child:const Center(child:Icon(Icons.fastfood,color:Color(0xFF167447),size:40))):CachedNetworkImage(imageUrl:image,fit:BoxFit.cover,width:double.infinity),
+                        Positioned(top:4,right:4,child:Material(color:Colors.white.withValues(alpha:.94),shape:const CircleBorder(),child:IconButton(
+                          visualDensity:VisualDensity.compact,padding:const EdgeInsets.all(5),constraints:const BoxConstraints(),
+                          onPressed:()=>_toggleFavorite(doc.id),
+                          icon:Icon(KalaparCartState.favorites.contains(doc.id)?Icons.favorite:Icons.favorite_border,color:KalaparCartState.favorites.contains(doc.id)?Colors.red:Colors.black87,size:18),
+                        ))),
+                      ])),
                       Padding(padding:const EdgeInsets.all(9),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                         Text((p['name']??'Menu').toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w900)),
                         StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
                           stream:_db.collection('kalapar_reviews').where('productId',isEqualTo:doc.id).where('isHidden',isEqualTo:false).snapshots(),
                           builder:(context,reviewSnap){final rows=reviewSnap.data?.docs??[];final avg=rows.isEmpty?0.0:rows.map((x)=>(x.data()['rating'] as num?)?.toDouble()??0).reduce((a,b)=>a+b)/rows.length;return Text(rows.isEmpty?'Belum ada ulasan':'★ '+avg.toStringAsFixed(1)+' ('+rows.length.toString()+')',style:const TextStyle(color:Color(0xFF9A6A00),fontSize:10,fontWeight:FontWeight.w800));}),
-                        Text('Rp '+((p['price'] as num?)?.toInt()??0).toString(),style:const TextStyle(color:Color(0xFF167447),fontWeight:FontWeight.w900)),
+                        Text('Rp '+finalPrice.toString(),style:const TextStyle(color:Color(0xFF167447),fontWeight:FontWeight.w900)),
+                        if(discount>0) Text('Rp '+rawPrice.toString()+' · Diskon '+discount.toString()+'%',style:const TextStyle(color:Colors.red,fontSize:9,fontWeight:FontWeight.w800)),
                       ])),
                     ]))));
               },
