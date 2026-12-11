@@ -7048,14 +7048,14 @@ class _KalaparApplicationPageState extends State<KalaparApplicationPage> {
       onTap: _saving ? null : onTap,
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        height: 154, decoration: BoxDecoration(color: const Color(0xFFF7F5FC),
-          borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE3DDED))),
+        height: 154, decoration: BoxDecoration(color: const Color(0xFFF2F8F3),
+          borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFDDEBE1))),
         clipBehavior: Clip.antiAlias,
         child: Stack(fit: StackFit.expand, children: [
           if (path.isNotEmpty && File(path).existsSync()) Image.file(File(path), fit: BoxFit.cover)
           else if (url.isNotEmpty) CachedNetworkImage(imageUrl: url, fit: BoxFit.cover)
           else Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(icon, size: 34, color: const Color(0xFF7137C8)),
+            Icon(icon, size: 34, color: const Color(0xFF167447)),
             const SizedBox(height: 8),
             Text(title, style: GoogleFonts.fredoka(fontWeight: FontWeight.w700)),
             const SizedBox(height: 3),
@@ -7136,7 +7136,7 @@ class _KalaparApplicationPageState extends State<KalaparApplicationPage> {
     return Theme(
       data: _kalaparTheme(context),
       child: Scaffold(
-        backgroundColor: const Color(0xFFF7F5FC),
+        backgroundColor: const Color(0xFFF2F8F3),
         appBar: AppBar(title: Text(isStore ? 'Pendaftaran Mitra Toko' : 'Pendaftaran Kurir',
           style: GoogleFonts.fredoka(fontWeight: FontWeight.w700))),
         body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -7248,10 +7248,10 @@ class _KalaparApplicationPageState extends State<KalaparApplicationPage> {
 }
 
 ThemeData _kalaparSellerTheme(BuildContext context) {
-  const purple = Color(0xFF7137C8);
+  const purple = Color(0xFF167447);
   final base = _kalaparTheme(context);
   return base.copyWith(
-    scaffoldBackgroundColor: const Color(0xFFF7F5FC),
+    scaffoldBackgroundColor: const Color(0xFFF2F8F3),
     colorScheme: ColorScheme.fromSeed(seedColor: purple, brightness: Brightness.light, surface: Colors.white),
     primaryColor: purple,
     appBarTheme: AppBarTheme(
@@ -7263,8 +7263,8 @@ ThemeData _kalaparSellerTheme(BuildContext context) {
       filled: true, fillColor: Colors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       labelStyle: GoogleFonts.fredoka(color: const Color(0xFF6E6878)),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Color(0xFFE3DDED))),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Color(0xFFE3DDED))),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Color(0xFFDDEBE1))),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Color(0xFFDDEBE1))),
       focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: purple, width: 1.5)),
     ),
     filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
@@ -7522,7 +7522,7 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
         final storeDoc = storeSnapshot.data;
         final store = storeDoc?.data() ?? <String,dynamic>{};
         if (storeSnapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(backgroundColor: Color(0xFFF7F5FC), body: Center(child: CircularProgressIndicator()));
+          return const Scaffold(backgroundColor: Color(0xFFF2F8F3), body: Center(child: CircularProgressIndicator()));
         }
         if (_name.text.isEmpty) _name.text = (store['name'] ?? store['storeName'] ?? '').toString();
         if (_description.text.isEmpty) _description.text = (store['description'] ?? '').toString();
@@ -7534,9 +7534,9 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
         Widget statCard(IconData icon, String value, String label) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFEAE6F2))),
+            border: Border.all(color: const Color(0xFFDDEBE1))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, color: const Color(0xFF7137C8), size: 22),
+            Icon(icon, color: const Color(0xFF167447), size: 22),
             const SizedBox(height: 8),
             Text(value, style: GoogleFonts.fredoka(fontSize: 20, fontWeight: FontWeight.w700, color: const Color(0xFF17131D))),
             Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -7551,7 +7551,7 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15),
               border: Border.all(color: const Color(0xFFE5E0EF))),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(icon, color: const Color(0xFF7137C8), size: 28),
+              Icon(icon, color: const Color(0xFF167447), size: 28),
               const SizedBox(height: 8),
               Text(title, textAlign: TextAlign.center, style: GoogleFonts.fredoka(fontWeight: FontWeight.w700, fontSize: 14, color: const Color(0xFF21182D))),
               const SizedBox(height: 3),
@@ -7561,11 +7561,11 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
           ),
         );
         return Scaffold(
-          backgroundColor: const Color(0xFFF7F5FC),
+          backgroundColor: const Color(0xFFF2F8F3),
           appBar: AppBar(
             backgroundColor: Colors.white, foregroundColor: const Color(0xFF20152E),
             title: Row(children: [
-              const Icon(Icons.storefront_rounded, color: Color(0xFF7137C8), size: 28),
+              const Icon(Icons.storefront_rounded, color: Color(0xFF167447), size: 28),
               const SizedBox(width: 9),
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Seller Center', style: GoogleFonts.fredoka(fontSize: 21, fontWeight: FontWeight.w700)),
@@ -7578,8 +7578,8 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
             bottom: PreferredSize(preferredSize: const Size.fromHeight(48), child: Material(
               color: Colors.white,
               child: TabBar(isScrollable: true, tabAlignment: TabAlignment.start,
-                labelColor: const Color(0xFF7137C8), unselectedLabelColor: const Color(0xFF77717F),
-                indicatorColor: const Color(0xFF7137C8), labelStyle: GoogleFonts.fredoka(fontWeight: FontWeight.w700),
+                labelColor: const Color(0xFF167447), unselectedLabelColor: const Color(0xFF77717F),
+                indicatorColor: const Color(0xFF167447), labelStyle: GoogleFonts.fredoka(fontWeight: FontWeight.w700),
                 tabs: const [
                   Tab(icon: Icon(Icons.dashboard_rounded,size:18),text:'Beranda'),
                   Tab(icon: Icon(Icons.inventory_2_outlined,size:18),text:'Produk'),
@@ -7602,7 +7602,7 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
                 child: Row(children: [
                   CircleAvatar(radius: 35, backgroundColor: Colors.white,
                     backgroundImage: _storeImageUrl.isNotEmpty ? NetworkImage(_storeImageUrl) : null,
-                    child: _storeImageUrl.isEmpty ? const Icon(Icons.storefront_rounded,color:Color(0xFF7137C8),size:34) : null),
+                    child: _storeImageUrl.isEmpty ? const Icon(Icons.storefront_rounded,color:Color(0xFF167447),size:34) : null),
                   const SizedBox(width: 13),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(storeName, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -7677,8 +7677,8 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
                   const SizedBox(height:12),
                   Wrap(spacing:8,children:[Chip(label:Text('Semua (${docs.length})')),Chip(label:Text('Aktif (${docs.where((d)=>d.data()['isActive']==true).length})')),Chip(label:Text('Nonaktif (${docs.where((d)=>d.data()['isActive']!=true).length})'))]),
                   if(docs.isEmpty)const Padding(padding:EdgeInsets.all(30),child:Text('Belum ada produk. Tambahkan produk pertamamu.',textAlign:TextAlign.center)),
-                  ...docs.map((doc){final d=doc.data();final photo=_normalizeImageUrl((d['imageUrl']??'').toString());return Card(color:Colors.white,elevation:0,margin:const EdgeInsets.only(bottom:9),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15),side:const BorderSide(color:Color(0xFFEAE6F2))),child:ListTile(
-                    leading:ClipRRect(borderRadius:BorderRadius.circular(10),child:SizedBox(width:58,height:58,child:photo.isEmpty?const ColoredBox(color:Color(0xFFF0EAF8),child:Icon(Icons.fastfood,color:Color(0xFF7137C8))):CachedNetworkImage(imageUrl:photo,fit:BoxFit.cover))),
+                  ...docs.map((doc){final d=doc.data();final photo=_normalizeImageUrl((d['imageUrl']??'').toString());return Card(color:Colors.white,elevation:0,margin:const EdgeInsets.only(bottom:9),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15),side:const BorderSide(color:Color(0xFFDDEBE1))),child:ListTile(
+                    leading:ClipRRect(borderRadius:BorderRadius.circular(10),child:SizedBox(width:58,height:58,child:photo.isEmpty?const ColoredBox(color:Color(0xFFE7F4EA),child:Icon(Icons.fastfood,color:Color(0xFF167447))):CachedNetworkImage(imageUrl:photo,fit:BoxFit.cover))),
                     title:Text((d['name']??'Produk').toString(),style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),
                     subtitle:Text('Rp ${d['price']??0} · Stok ${d['stock']??0} · Diskon ${d['discountPercent']??0}%\n${d['isActive']==true?'Aktif':'Nonaktif'}',style:GoogleFonts.fredoka(fontSize:11)),
                     isThreeLine:true,trailing:PopupMenuButton<String>(onSelected:(v)async{if(v=='edit')await _editProduct(product:doc);if(v=='delete')await doc.reference.delete();if(v=='toggle')await doc.reference.update({'isActive':d['isActive']!=true});},itemBuilder:(_)=>const[PopupMenuItem(value:'edit',child:Text('Edit')),PopupMenuItem(value:'toggle',child:Text('Aktif / nonaktif')),PopupMenuItem(value:'delete',child:Text('Hapus'))]),
@@ -7694,7 +7694,7 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
                 return ListView(padding:const EdgeInsets.all(14),children:[
                   Text('Pesanan Masuk',style:GoogleFonts.fredoka(fontSize:21,fontWeight:FontWeight.w700)),
                   if(docs.isEmpty)const Padding(padding:EdgeInsets.all(28),child:Text('Belum ada pesanan masuk.',textAlign:TextAlign.center)),
-                  ...docs.map((doc){final d=doc.data();final status=(d['status']??'pending').toString();return Card(color:Colors.white,elevation:0,margin:const EdgeInsets.only(top:9),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15),side:const BorderSide(color:Color(0xFFEAE6F2))),child:ListTile(
+                  ...docs.map((doc){final d=doc.data();final status=(d['status']??'pending').toString();return Card(color:Colors.white,elevation:0,margin:const EdgeInsets.only(top:9),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15),side:const BorderSide(color:Color(0xFFDDEBE1))),child:ListTile(
                     title:Text('Pesanan · Rp ${d['total']??d['subtotal']??0}',style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),
                     subtitle:Text('${d['address']??''}\nStatus: $status',style:GoogleFonts.fredoka(fontSize:11)),
                     isThreeLine:true,trailing:PopupMenuButton<String>(onSelected:(v)=>doc.reference.update({'status':v,'updatedAt':FieldValue.serverTimestamp()}),itemBuilder:(_)=>const[PopupMenuItem(value:'accepted',child:Text('Terima')),PopupMenuItem(value:'preparing',child:Text('Siapkan')),PopupMenuItem(value:'ready_for_pickup',child:Text('Siap diambil')),PopupMenuItem(value:'completed',child:Text('Selesai'))]),
@@ -7706,9 +7706,9 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
               const SizedBox(height:6),
               Text('Diskon harga diatur oleh masing-masing toko pada produk. Voucher umum dan subsidi gratis ongkir hanya dapat diatur oleh owner aplikasi.',style:GoogleFonts.fredoka(fontSize:12,color:const Color(0xFF6E6878))),
               const SizedBox(height:14),
-              Card(color:Colors.white,elevation:0,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16),side:const BorderSide(color:Color(0xFFEAE6F2))),
+              Card(color:Colors.white,elevation:0,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16),side:const BorderSide(color:Color(0xFFDDEBE1))),
                 child:Padding(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                  Row(children:[const Icon(Icons.local_offer_rounded,color:Color(0xFF7137C8)),const SizedBox(width:8),Text('Diskon Toko',style:GoogleFonts.fredoka(fontSize:17,fontWeight:FontWeight.w700))]),
+                  Row(children:[const Icon(Icons.local_offer_rounded,color:Color(0xFF167447)),const SizedBox(width:8),Text('Diskon Toko',style:GoogleFonts.fredoka(fontSize:17,fontWeight:FontWeight.w700))]),
                   const SizedBox(height:6),
                   const Text('Buka tab Produk, pilih Edit, lalu atur persentase diskon untuk masing-masing menu. Harga normal dan harga setelah diskon akan ditampilkan kepada pembeli.'),
                   const SizedBox(height:12),
@@ -7728,7 +7728,7 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
                     ...discounted.map((doc){final d=doc.data();return Card(color:Colors.white,elevation:0,child:ListTile(
                       title:Text((d['name']??'Produk').toString(),style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),
                       subtitle:Text('Diskon ${d['discountPercent']}% · Rp ${d['price']??0}'),
-                      trailing:const Icon(Icons.chevron_right,color:Color(0xFF7137C8)),
+                      trailing:const Icon(Icons.chevron_right,color:Color(0xFF167447)),
                       onTap:()=>_editProduct(product:doc),
                     ));}),
                   ]);
@@ -7748,14 +7748,14 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
                   ...docs.map((doc){final d=doc.data();return Card(color:Colors.white,elevation:0,margin:const EdgeInsets.only(top:9),child:ListTile(
                     title:Text('${d['userName']??'Pelanggan'} · ★ ${d['rating']??0}',style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),
                     subtitle:Text('${d['productName']??'Menu'}\n${d['text']??''}\nBalasan: ${d['merchantReply']??'Belum dibalas'}',style:GoogleFonts.fredoka(fontSize:11)),
-                    isThreeLine:true,trailing:IconButton(onPressed:()=>_replyToReview(doc),icon:const Icon(Icons.reply_rounded,color:Color(0xFF7137C8))),
+                    isThreeLine:true,trailing:IconButton(onPressed:()=>_replyToReview(doc),icon:const Icon(Icons.reply_rounded,color:Color(0xFF167447))),
                   ));}),
                 ]);
               }),
             ListView(padding:const EdgeInsets.all(16),children:[
               Text('Profil Toko',style:GoogleFonts.fredoka(fontSize:21,fontWeight:FontWeight.w700)),
               const SizedBox(height:12),
-              GestureDetector(onTap:_pickStorePhoto,child:Container(height:150,decoration:BoxDecoration(color:const Color(0xFFF0EAF8),borderRadius:BorderRadius.circular(17),image:_storeImageUrl.isEmpty?null:DecorationImage(image:NetworkImage(_storeImageUrl),fit:BoxFit.cover)),child:_storeImageUrl.isEmpty?const Center(child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(Icons.add_a_photo_outlined,color:Color(0xFF7137C8),size:32),SizedBox(height:6),Text('Unggah foto/banner toko')])):null)),
+              GestureDetector(onTap:_pickStorePhoto,child:Container(height:150,decoration:BoxDecoration(color:const Color(0xFFE7F4EA),borderRadius:BorderRadius.circular(17),image:_storeImageUrl.isEmpty?null:DecorationImage(image:NetworkImage(_storeImageUrl),fit:BoxFit.cover)),child:_storeImageUrl.isEmpty?const Center(child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(Icons.add_a_photo_outlined,color:Color(0xFF167447),size:32),SizedBox(height:6),Text('Unggah foto/banner toko')])):null)),
               const SizedBox(height:12),
               TextField(controller:_name,decoration:const InputDecoration(labelText:'Nama toko')),
               const SizedBox(height:10),TextField(controller:_description,maxLines:3,decoration:const InputDecoration(labelText:'Deskripsi toko')),
