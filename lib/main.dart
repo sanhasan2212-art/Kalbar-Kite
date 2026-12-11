@@ -7010,6 +7010,9 @@ class _KalaparApplicationPageState extends State<KalaparApplicationPage> {
   final _address = TextEditingController();
   final _description = TextEditingController();
   final _notes = TextEditingController();
+  final _vehiclePlate = TextEditingController();
+  String _storePhotoPath = '', _courierPhotoPath = '', _vehiclePhotoPath = '';
+  String _storePhotoUrl = '', _courierPhotoUrl = '', _vehiclePhotoUrl = '';
   String _district = 'Kota Pontianak';
   String _vehicle = 'Motor';
   late bool _storeMode = widget.initialStoreMode;
@@ -7019,11 +7022,63 @@ class _KalaparApplicationPageState extends State<KalaparApplicationPage> {
   @override
   void dispose() {
     _name.dispose(); _phone.dispose(); _address.dispose();
-    _description.dispose(); _notes.dispose(); super.dispose();
+    _description.dispose(); _notes.dispose(); _vehiclePlate.dispose(); super.dispose();
+  }
+
+  Future<void> _pickApplicationPhoto(String kind) async {
+    try {
+      final file = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 78, maxWidth: 1400, maxHeight: 1100);
+      if (file == null) return;
+      if (mounted) setState(() => _saving = true);
+      final url = await Store.uploadImage(file.path, 'kalapar/applications/$kind');
+      if (!mounted) return;
+      setState(() {
+        if (kind == 'store') { _storePhotoPath = file.path; _storePhotoUrl = url; }
+        if (kind == 'courier') { _courierPhotoPath = file.path; _courierPhotoUrl = url; }
+        if (kind == 'vehicle') { _vehiclePhotoPath = file.path; _vehiclePhotoUrl = url; }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Foto berhasil diunggah.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Foto gagal diunggah: $error')));
+    } finally { if (mounted) setState(() => _saving = false); }
+  }
+
+  Widget _applicationPhotoCard(String title, String subtitle, String path, String url, VoidCallback onTap, IconData icon) {
+    return InkWell(
+      onTap: _saving ? null : onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        height: 154, decoration: BoxDecoration(color: const Color(0xFFF7F5FC),
+          borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE3DDED))),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(fit: StackFit.expand, children: [
+          if (path.isNotEmpty && File(path).existsSync()) Image.file(File(path), fit: BoxFit.cover)
+          else if (url.isNotEmpty) CachedNetworkImage(imageUrl: url, fit: BoxFit.cover)
+          else Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(icon, size: 34, color: const Color(0xFF7137C8)),
+            const SizedBox(height: 8),
+            Text(title, style: GoogleFonts.fredoka(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 3),
+            Text(subtitle, style: GoogleFonts.fredoka(fontSize: 10, color: const Color(0xFF77717F))),
+          ])),
+          if (path.isNotEmpty || url.isNotEmpty) Positioned(right: 8, bottom: 8,
+            child: Container(padding: const EdgeInsets.all(6), decoration: const BoxDecoration(color: Color(0xFF16834A), shape: BoxShape.circle),
+              child: const Icon(Icons.check, color: Colors.white, size: 16))),
+        ]),
+      ),
+    );
   }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (!_storeMode && (_courierPhotoUrl.isEmpty || _vehiclePhotoUrl.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Unggah foto diri dan foto kendaraan sebelum mendaftar sebagai kurir.')));
+      return;
+    }
+    if (!_storeMode && _address.text.trim().length < 8) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Alamat domisili kurir wajib diisi lengkap.')));
+      return;
+    }
     final user = _auth.currentUser;
     if (user == null) return;
     setState(() => _saving = true);
@@ -7049,9 +7104,10 @@ class _KalaparApplicationPageState extends State<KalaparApplicationPage> {
           'storeName': _name.text.trim(),
           'address': _address.text.trim(),
           'description': _description.text.trim(),
+          'imageUrl': _storePhotoUrl,
         });
       } else {
-        data.addAll({'email': user.email ?? '', 'vehicle': _vehicle, 'notes': _notes.text.trim()});
+        data.addAll({'email': user.email ?? '', 'vehicle': _vehicle, 'vehiclePlate': _vehiclePlate.text.trim(), 'address': _address.text.trim(), 'courierPhotoUrl': _courierPhotoUrl, 'vehiclePhotoUrl': _vehiclePhotoUrl, 'photoUrl': _courierPhotoUrl, 'notes': _notes.text.trim()});
       }
       await _db.collection(collection).add(data);
       if (!mounted) return;
@@ -7067,70 +7123,119 @@ class _KalaparApplicationPageState extends State<KalaparApplicationPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Pendaftaran KALAPAR', style: TextStyle(fontWeight: FontWeight.w900))),
-      body: ListView(padding: const EdgeInsets.all(18), children: [
-        SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(value: true, label: Text('Pemilik Toko'), icon: Icon(Icons.storefront_rounded)),
-            ButtonSegment(value: false, label: Text('Kurir'), icon: Icon(Icons.delivery_dining_rounded)),
-          ],
-          selected: {_storeMode},
-          onSelectionChanged: _saving ? null : (value) => setState(() => _storeMode = value.first),
-        ),
-        const SizedBox(height: 18),
-        Text(_storeMode ? 'Ajukan akun pemilik toko' : 'Daftar sebagai kurir',
-          style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 6),
-        Text(_storeMode
-          ? 'Isi data usaha dengan benar. Admin akan memeriksa pengajuan sebelum fitur Atur Toko diaktifkan.'
-          : 'Isi data diri dan kendaraan. Akun kurir baru aktif setelah disetujui admin.',
-          style: TextStyle(color: theme.colorScheme.onSurfaceVariant, height: 1.45)),
-        const SizedBox(height: 18),
-        Form(key: _formKey, child: Column(children: [
-          TextFormField(controller: _name, decoration: InputDecoration(
-            labelText: _storeMode ? 'Nama toko' : 'Nama lengkap',
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
-            validator: (v) => (v == null || v.trim().length < 3) ? 'Isi minimal 3 karakter.' : null),
-          const SizedBox(height: 12),
-          TextFormField(controller: _phone, keyboardType: TextInputType.phone,
-            decoration: InputDecoration(labelText: 'Nomor WhatsApp aktif',
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
-            validator: (v) => (v == null || v.trim().length < 8) ? 'Nomor telepon belum valid.' : null),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(value: _district, decoration: InputDecoration(
-            labelText: 'Kabupaten / kota', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
-            items: _districts.map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
-            onChanged: (v) => setState(() => _district = v ?? _district)),
-          const SizedBox(height: 12),
-          if (_storeMode) ...[
-            TextFormField(controller: _address, maxLines: 2, decoration: InputDecoration(
-              labelText: 'Alamat toko', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
-              validator: (v) => (v == null || v.trim().length < 6) ? 'Alamat toko wajib diisi.' : null),
-            const SizedBox(height: 12),
-            TextFormField(controller: _description, maxLines: 3, decoration: InputDecoration(
-              labelText: 'Deskripsi usaha', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
-              validator: (v) => (v == null || v.trim().length < 10) ? 'Jelaskan usaha minimal 10 karakter.' : null),
-          ] else ...[
-            DropdownButtonFormField<String>(value: _vehicle, decoration: InputDecoration(
-              labelText: 'Kendaraan', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
-              items: const ['Motor','Sepeda','Mobil'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
-              onChanged: (v) => setState(() => _vehicle = v ?? _vehicle)),
-            const SizedBox(height: 12),
-            TextFormField(controller: _notes, maxLines: 2, decoration: InputDecoration(
-              labelText: 'Catatan tambahan (opsional)', border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)))),
-          ],
-          const SizedBox(height: 18),
-          SizedBox(width: double.infinity, child: FilledButton(
-            onPressed: _saving ? null : _submit,
-            child: _saving ? const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2))
-              : const Text('Kirim pengajuan'),
-          )),
-        ])),
-      ]),
+    final isStore = _storeMode;
+    return Theme(
+      data: _kalaparTheme(context),
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF7F5FC),
+        appBar: AppBar(title: Text(isStore ? 'Pendaftaran Mitra Toko' : 'Pendaftaran Kurir',
+          style: GoogleFonts.fredoka(fontWeight: FontWeight.w700))),
+        body: ListView(padding: const EdgeInsets.all(16), children: [
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: isStore
+                ? const [Color(0xFF7B3FD0), Color(0xFFB58AEF)]
+                : const [Color(0xFF087A46), Color(0xFF35A66C)]),
+              borderRadius: BorderRadius.circular(20)),
+            child: Row(children: [
+              Icon(isStore ? Icons.storefront_rounded : Icons.delivery_dining_rounded,
+                color: Colors.white, size: 42),
+              const SizedBox(width: 13),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(isStore ? 'Jadi Mitra KALAPAR' : 'Gabung sebagai Kurir',
+                  style: GoogleFonts.fredoka(fontSize: 21,fontWeight:FontWeight.w700,color:Colors.white)),
+                const SizedBox(height:4),
+                Text(isStore ? 'Daftarkan usaha kuliner dan kelola tokomu.' : 'Lengkapi data diri, kendaraan, dan area pengantaran.',
+                  style: GoogleFonts.fredoka(fontSize:12,color:Colors.white)),
+              ])),
+            ]),
+          ),
+          const SizedBox(height:18),
+          Form(key:_formKey,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(isStore?'Informasi Pemilik & Toko':'Identitas Kurir',
+              style:GoogleFonts.fredoka(fontSize:19,fontWeight:FontWeight.w700)),
+            const SizedBox(height:12),
+            TextFormField(controller:_name,decoration:InputDecoration(
+              labelText:isStore?'Nama toko':'Nama lengkap sesuai identitas',
+              prefixIcon:Icon(isStore?Icons.storefront_outlined:Icons.person_outline_rounded),
+              border:OutlineInputBorder(borderRadius:BorderRadius.circular(14))),
+              validator:(v)=>(v==null||v.trim().length<3)?'Isi minimal 3 karakter.':null),
+            const SizedBox(height:12),
+            TextFormField(controller:_phone,keyboardType:TextInputType.phone,decoration:InputDecoration(
+              labelText:'Nomor WhatsApp aktif',prefixIcon:const Icon(Icons.phone_outlined),
+              border:OutlineInputBorder(borderRadius:BorderRadius.circular(14))),
+              validator:(v)=>(v==null||v.trim().length<8)?'Nomor telepon belum valid.':null),
+            const SizedBox(height:12),
+            DropdownButtonFormField<String>(value:_district,decoration:InputDecoration(
+              labelText:'Kabupaten / kota operasional',prefixIcon:const Icon(Icons.location_on_outlined),
+              border:OutlineInputBorder(borderRadius:BorderRadius.circular(14))),
+              items:_districts.map((d)=>DropdownMenuItem(value:d,child:Text(d))).toList(),
+              onChanged:(v)=>setState(()=>_district=v??_district)),
+            const SizedBox(height:12),
+            if(isStore)...[
+              TextFormField(controller:_address,maxLines:2,decoration:InputDecoration(
+                labelText:'Alamat lengkap toko',prefixIcon:const Icon(Icons.place_outlined),
+                border:OutlineInputBorder(borderRadius:BorderRadius.circular(14))),
+                validator:(v)=>(v==null||v.trim().length<6)?'Alamat toko wajib diisi.':null),
+              const SizedBox(height:12),
+              TextFormField(controller:_description,maxLines:3,decoration:InputDecoration(
+                labelText:'Deskripsi usaha dan menu unggulan',
+                border:OutlineInputBorder(borderRadius:BorderRadius.circular(14))),
+                validator:(v)=>(v==null||v.trim().length<10)?'Jelaskan usaha minimal 10 karakter.':null),
+              const SizedBox(height:14),
+              Text('Foto toko / banner usaha',style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),
+              const SizedBox(height:8),
+              _applicationPhotoCard('Unggah foto toko','Foto depan toko atau banner',_storePhotoPath,_storePhotoUrl,
+                ()=>_pickApplicationPhoto('store'),Icons.add_a_photo_outlined),
+            ] else ...[
+              Text('Dokumen Foto Kurir',style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),
+              const SizedBox(height:8),
+              Row(children:[
+                Expanded(child:_applicationPhotoCard('Foto diri','Wajah terlihat jelas',_courierPhotoPath,_courierPhotoUrl,
+                  ()=>_pickApplicationPhoto('courier'),Icons.person_add_alt_1_rounded)),
+                const SizedBox(width:10),
+                Expanded(child:_applicationPhotoCard('Foto kendaraan','Foto motor / kendaraan',_vehiclePhotoPath,_vehiclePhotoUrl,
+                  ()=>_pickApplicationPhoto('vehicle'),Icons.two_wheeler_rounded)),
+              ]),
+              const SizedBox(height:14),
+              DropdownButtonFormField<String>(value:_vehicle,decoration:InputDecoration(
+                labelText:'Jenis kendaraan',prefixIcon:const Icon(Icons.two_wheeler_rounded),
+                border:OutlineInputBorder(borderRadius:BorderRadius.circular(14))),
+                items:const ['Motor','Sepeda','Mobil'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
+                onChanged:(v)=>setState(()=>_vehicle=v??_vehicle)),
+              const SizedBox(height:12),
+              TextFormField(controller:_vehiclePlate,decoration:InputDecoration(
+                labelText:'Nomor polisi kendaraan',prefixIcon:const Icon(Icons.confirmation_number_outlined),
+                border:OutlineInputBorder(borderRadius:BorderRadius.circular(14))),
+                validator:(v)=>(v==null||v.trim().length<4)?'Nomor polisi kendaraan wajib diisi.':null),
+              const SizedBox(height:12),
+              TextFormField(controller:_address,maxLines:3,decoration:InputDecoration(
+                labelText:'Alamat domisili lengkap kurir',prefixIcon:const Icon(Icons.home_outlined),
+                border:OutlineInputBorder(borderRadius:BorderRadius.circular(14))),
+                validator:(v)=>(v==null||v.trim().length<8)?'Alamat domisili wajib diisi.':null),
+              const SizedBox(height:12),
+              TextFormField(controller:_notes,maxLines:2,decoration:InputDecoration(
+                labelText:'Catatan tambahan (opsional)',prefixIcon:const Icon(Icons.notes_rounded),
+                border:OutlineInputBorder(borderRadius:BorderRadius.circular(14)))),
+            ],
+            const SizedBox(height:18),
+            SizedBox(width:double.infinity,child:FilledButton.icon(
+              onPressed:_saving?null:_submit,
+              icon:_saving?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white))
+                :const Icon(Icons.send_rounded),
+              label:Text(_saving?'Mengirim pengajuan…':'Kirim Pengajuan'),
+            )),
+            const SizedBox(height:8),
+            Text(isStore?'Admin akan memeriksa data usaha sebelum akun toko diaktifkan.'
+              :'Admin akan memeriksa foto diri, kendaraan, dan data domisili sebelum akun kurir diaktifkan.',
+              textAlign:TextAlign.center,style:GoogleFonts.fredoka(fontSize:11,color:const Color(0xFF77717F))),
+          ])),
+        ]),
+      ),
     );
   }
+
 }
 
 class KalaparMerchantPage extends StatefulWidget {
