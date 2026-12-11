@@ -7646,8 +7646,8 @@ class _KalaparPageState extends State<KalaparPage> {
       backgroundColor: dark ? const Color(0xFF101713) : const Color(0xFFF6F8F6),
       body: SafeArea(child: CustomScrollView(slivers: [
         SliverAppBar(
-          pinned: true, expandedHeight: 178, backgroundColor: _green,
-          foregroundColor: Colors.white,
+          pinned: true, expandedHeight: 178, backgroundColor: Colors.white,
+          foregroundColor: const Color(0xFF171717), surfaceTintColor: Colors.white,
           title: const Text('KALAPAR', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .7)),
           actions: [
             IconButton(
@@ -7672,15 +7672,13 @@ class _KalaparPageState extends State<KalaparPage> {
           ],
           flexibleSpace: FlexibleSpaceBar(background: Container(
             padding: const EdgeInsets.fromLTRB(20, 92, 20, 18),
-            decoration: const BoxDecoration(gradient: LinearGradient(
-              begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [Color(0xFF238A56), Color(0xFF103C2B)])),
+            decoration: const BoxDecoration(color: Colors.white),
             child: const Align(alignment: Alignment.bottomLeft, child: Column(
               crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Lapar? Kite Antar!', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900)),
+                Text('Lapar? Kite Antar!', style: TextStyle(color: Color(0xFF171717), fontSize: 23, fontWeight: FontWeight.w900)),
                 SizedBox(height: 4),
-                Text('Pesan kuliner lokal dari usaha sekitar Kalbar.', style: TextStyle(color: Colors.white70, fontSize: 12.5)),
+                Text('Pesan kuliner lokal dari usaha sekitar Kalbar.', style: TextStyle(color: Color(0xFF555555), fontSize: 12.5)),
               ],
             )),
           )),
@@ -7773,6 +7771,59 @@ class _KalaparPageState extends State<KalaparPage> {
                         Text((promo['subtitle']??'').toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11)),
                       ]))),
                   ]));
+              },
+            );
+          },
+        ))),
+        SliverToBoxAdapter(child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 10),
+          child: Row(children: [
+            const Expanded(child: Text('Iklan Produk', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900))),
+            Text('IKLAN', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: _green)),
+          ]),
+        )),
+        SliverToBoxAdapter(child: SizedBox(height: 178, child: StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+          stream: _db.collection('kalapar_products').where('isActive', isEqualTo: true).snapshots(),
+          builder: (context, snap) {
+            final products = (snap.data?.docs ?? []).where((doc) => doc.data()['isPromoted'] == true).toList();
+            if (products.isEmpty) return const SizedBox.shrink();
+            return ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 16), scrollDirection: Axis.horizontal,
+              itemCount: products.length, separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (context, i) {
+                final doc = products[i], p = doc.data();
+                final image = _normalizeImageUrl((p['imageUrl'] ?? '').toString());
+                final price = (p['price'] as num?)?.toInt() ?? 0;
+                final discount = ((p['discountPercent'] as num?)?.toInt() ?? 0).clamp(0, 90);
+                final finalPrice = (price * (100 - discount) / 100).round();
+                return SizedBox(width: 260, child: Card(
+                  clipBehavior: Clip.antiAlias, elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: .55))),
+                  child: InkWell(
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => KalaparProductPage(productId: doc.id, product: p))),
+                    child: Row(children: [
+                      SizedBox(width: 112, height: double.infinity,
+                        child: image.isEmpty
+                          ? Container(color: const Color(0xFFE4F1E8), child: const Icon(Icons.fastfood, color: _green, size: 38))
+                          : CachedNetworkImage(imageUrl: image, fit: BoxFit.cover)),
+                      Expanded(child: Padding(padding: const EdgeInsets.all(11), child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                            decoration: BoxDecoration(color: const Color(0xFFE4F5EA), borderRadius: BorderRadius.circular(6)),
+                            child: const Text('IKLAN', style: TextStyle(color: _green, fontSize: 9, fontWeight: FontWeight.w900))),
+                          const SizedBox(height: 5),
+                          Text((p['name'] ?? 'Menu').toString(), maxLines: 2, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 4),
+                          Text('Rp $finalPrice', style: const TextStyle(color: _green, fontWeight: FontWeight.w900)),
+                          if (discount > 0) Text('Diskon toko $discount%', style: const TextStyle(color: Colors.red, fontSize: 10, fontWeight: FontWeight.w800)),
+                        ],
+                      ))),
+                    ]),
+                  ),
+                ));
               },
             );
           },
