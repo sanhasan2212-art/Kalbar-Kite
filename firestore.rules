@@ -638,7 +638,7 @@ service cloud.firestore {
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.status == 'pending'
         && request.resource.data.keys().hasAll(['ownerUid', 'storeName', 'phone', 'district', 'address', 'status', 'createdAt'])
-        && request.resource.data.keys().hasOnly(['ownerUid', 'ownerEmail', 'name', 'storeName', 'phone', 'district', 'address', 'description', 'status', 'createdAt']);
+        && request.resource.data.keys().hasOnly(['ownerUid', 'ownerEmail', 'name', 'storeName', 'phone', 'district', 'address', 'description', 'imageUrl', 'status', 'createdAt']);
       allow read: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
       allow update, delete: if isAdmin();
     }
@@ -647,8 +647,8 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.status == 'pending'
-        && request.resource.data.keys().hasAll(['ownerUid', 'name', 'phone', 'district', 'vehicle', 'status', 'createdAt'])
-        && request.resource.data.keys().hasOnly(['ownerUid', 'email', 'name', 'phone', 'district', 'vehicle', 'notes', 'status', 'createdAt']);
+        && request.resource.data.keys().hasAll(['ownerUid', 'name', 'phone', 'district', 'vehicle', 'vehiclePlate', 'address', 'courierPhotoUrl', 'vehiclePhotoUrl', 'status', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['ownerUid', 'email', 'name', 'phone', 'district', 'vehicle', 'vehiclePlate', 'address', 'courierPhotoUrl', 'vehiclePhotoUrl', 'notes', 'status', 'createdAt']);
       allow read: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
       allow update, delete: if isAdmin();
     }
