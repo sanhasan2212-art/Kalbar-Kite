@@ -7109,7 +7109,16 @@ class _KalaparApplicationPageState extends State<KalaparApplicationPage> {
       } else {
         data.addAll({'email': user.email ?? '', 'vehicle': _vehicle, 'vehiclePlate': _vehiclePlate.text.trim(), 'address': _address.text.trim(), 'courierPhotoUrl': _courierPhotoUrl, 'vehiclePhotoUrl': _vehiclePhotoUrl, 'notes': _notes.text.trim()});
       }
-      await _db.collection(collection).add(data);
+      final idToken = await user.getIdToken();
+      final response = await http.post(
+        Uri.parse('https://kalbarkite.dcxcomunity.my.id/api/collection/$collection'),
+        headers: {'Authorization': 'Bearer $idToken', 'Content-Type': 'application/json'},
+        body: jsonEncode({'data': data}),
+      ).timeout(const Duration(seconds: 30));
+      final result = jsonDecode(response.body);
+      if (response.statusCode < 200 || response.statusCode >= 300 || result is! Map || result['ok'] != true) {
+        throw Exception(result is Map ? (result['error'] ?? 'Pengajuan gagal dikirim ke server.') : 'Respons server tidak valid.');
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(_storeMode ? 'Pengajuan toko dikirim. Tunggu verifikasi admin.' : 'Pendaftaran kurir dikirim. Tunggu verifikasi admin.')));
