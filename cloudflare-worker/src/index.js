@@ -640,7 +640,9 @@ document.addEventListener("click",async function(event){
 },true);
 window.addEventListener("error",function(event){
  if(window.__kkLoginReady)return;
- const message=document.getElementById("loginMsg");if(message)message.textContent="Gagal memuat komponen login: "+(event.message||"JavaScript error")+" (KK-LOGIN-INIT).";
+ const message=document.getElementById("loginMsg");
+ const where=(event.filename?event.filename.split("/").pop():"halaman")+" baris "+(event.lineno||"?")+", kolom "+(event.colno||"?");
+ if(message)message.textContent="Gagal memuat komponen login: "+(event.message||"JavaScript error")+" ["+where+"] (KK-LOGIN-INIT).";
 });
 window.addEventListener("unhandledrejection",function(event){
  if(window.__kkLoginReady)return;
