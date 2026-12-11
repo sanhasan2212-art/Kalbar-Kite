@@ -8250,7 +8250,7 @@ class _KalaparPageState extends State<KalaparPage> {
                 itemBuilder:(context,i){
                   final doc=products[i],p=doc.data();final image=_normalizeImageUrl((p['imageUrl']??'').toString());
                   final raw=(p['price'] as num?)?.toInt()??0;final discount=((p['discountPercent'] as num?)?.toInt()??0).clamp(0,90);final price=(raw*(100-discount)/100).round();
-                  return SizedBox(width:285,child:Card(clipBehavior:Clip.antiAlias,elevation:0,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18),side:const BorderSide(color:Color(0xFFE7EBE7))),
+                  return SizedBox(width:285,child:Card(color:Colors.white,surfaceTintColor:Colors.white,clipBehavior:Clip.antiAlias,elevation:0,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18),side:const BorderSide(color:Color(0xFFE7EBE7))),
                     child:InkWell(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>KalaparProductPage(productId:doc.id,product:p))),
                       child:Row(children:[
                         SizedBox(width:116,height:double.infinity,child:image.isEmpty?Container(color:const Color(0xFFE4F1E8),child:const Icon(Icons.fastfood,color:_green,size:38)):CachedNetworkImage(imageUrl:image,fit:BoxFit.cover)),
