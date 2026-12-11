@@ -8953,6 +8953,11 @@ class _KalaparPageState extends State<KalaparPage> {
               icon: const Icon(Icons.notifications_none_rounded),
             ),
             IconButton(
+              tooltip: 'Dashboard Kurir',
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const KalaparCourierDashboardPage())),
+              icon: const Icon(Icons.delivery_dining_rounded),
+            ),
+            IconButton(
               tooltip: 'Riwayat Pesanan',
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const KalaparOrderHistoryPage())),
               icon: const Icon(Icons.receipt_long_outlined),
