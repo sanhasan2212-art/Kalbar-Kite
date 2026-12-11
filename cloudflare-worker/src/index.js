@@ -675,7 +675,6 @@ if(path==="import-legacy-dictionary"&&method==="POST"){
 const collectionMatch=path.match(/^collection(?:\/([^/]+))?(?:\/([^/]+))?$/);
 if(collectionMatch){const col=decodeURIComponent(collectionMatch[1]||url.searchParams.get("name")||(method==="POST"?(await request.clone().json().catch(()=>({}))).name:"")||"");if(!ALLOWED.has(col))throw Object.assign(Error("Koleksi tidak diizinkan."),{status:400});const id=collectionMatch[2]?decodeURIComponent(collectionMatch[2]):null;
 const applicationCreate=method==="POST"&&!id&&["kalapar_store_applications","courier_applications"].includes(col);
- const courierOwns=col==="kalapar_orders"&&id&&method==="GET"&&false;
  const courierReviewRead=col==="kalapar_courier_reviews"&&method==="GET"&&actor.uid===String(env.KALBAR_OWNER_UID||"");
  if(["kalapar_store_applications","courier_applications","kalapar_stores","kalapar_products","kalapar_promos","kalapar_vouchers","kalapar_reviews","kalapar_orders","kalapar_complaints","kalapar_courier_reviews"].includes(col)&&actor.uid!==String(env.KALBAR_OWNER_UID||"")&&!applicationCreate&&!courierReviewRead)throw Object.assign(Error("Panel KALAPAR hanya dapat diakses owner utama."),{status:403});
 if(method==="GET"&&!id){const items=await query(project,access,col,null,null,5000);return json({items:items.map(x=>({id:x.id,...x.data}))})}
