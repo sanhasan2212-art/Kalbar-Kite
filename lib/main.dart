@@ -8611,6 +8611,21 @@ class _KalaparCourierDashboardPageState extends State<KalaparCourierDashboardPag
     catch (e) { if (mounted) setState(() => _error = e.toString()); }
     finally { if (mounted) setState(() => _busy = false); }
   }
+  Future<void> _shareLocation(String orderId) async {
+    setState(() => _busy = true);
+    try {
+      final permission = await Geolocator.checkPermission();
+      final granted = permission == LocationPermission.whileInUse || permission == LocationPermission.always
+        ? permission : await Geolocator.requestPermission();
+      if (granted == LocationPermission.denied || granted == LocationPermission.deniedForever) {
+        throw Exception('Izin lokasi diperlukan untuk membagikan posisi selama pengantaran.');
+      }
+      final position = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
+      await _post('kalapar-courier-location', {'orderId':orderId,'latitude':position.latitude,'longitude':position.longitude,'heading':position.heading,'speed':position.speed});
+      if (mounted) setState(() => _error = null);
+    } catch (e) { if (mounted) setState(() => _error = e.toString()); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
   Future<void> _updateOrder(String id, String status) async {
     setState(() => _busy = true);
     try { await _post('kalapar-courier-update-order', {'orderId':id,'status':status}); }
@@ -8684,7 +8699,7 @@ class _KalaparCourierDashboardPageState extends State<KalaparCourierDashboardPag
       Text((order['address']??'').toString(),maxLines:2,overflow:TextOverflow.ellipsis),
       Text('Status: ${status.replaceAll('_',' ')} · ${_money(order['shippingFee'])}'),
       if(next.isNotEmpty)Align(alignment:Alignment.centerRight,child:FilledButton(onPressed:_busy?null:()=>_updateOrder(id,next),child:Text(label))),
-      if(status=='on_delivery')Text('Aktifkan izin lokasi agar pelanggan dapat melihat perjalanan kurir dari halaman pelacakan.',style:TextStyle(fontSize:11,color:Colors.grey.shade700)),
+      if(status=='on_delivery')SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_busy?null:()=>_shareLocation(id),icon:const Icon(Icons.my_location),label:const Text('Bagikan lokasi GPS sekarang'))),
     ])));
   }
 }
