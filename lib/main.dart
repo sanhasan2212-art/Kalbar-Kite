@@ -7247,6 +7247,34 @@ class _KalaparApplicationPageState extends State<KalaparApplicationPage> {
 
 }
 
+ThemeData _kalaparSellerTheme(BuildContext context) {
+  const purple = Color(0xFF7137C8);
+  final base = _kalaparTheme(context);
+  return base.copyWith(
+    scaffoldBackgroundColor: const Color(0xFFF7F5FC),
+    colorScheme: ColorScheme.fromSeed(seedColor: purple, brightness: Brightness.light, surface: Colors.white),
+    primaryColor: purple,
+    appBarTheme: AppBarTheme(
+      backgroundColor: Colors.white, foregroundColor: const Color(0xFF20152E),
+      surfaceTintColor: Colors.white, elevation: 0,
+      titleTextStyle: GoogleFonts.fredoka(fontSize: 21, fontWeight: FontWeight.w700, color: const Color(0xFF20152E)),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true, fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      labelStyle: GoogleFonts.fredoka(color: const Color(0xFF6E6878)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Color(0xFFE3DDED))),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Color(0xFFE3DDED))),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: purple, width: 1.5)),
+    ),
+    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
+      backgroundColor: purple, foregroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+      textStyle: GoogleFonts.fredoka(fontWeight: FontWeight.w700),
+    )),
+  );
+}
+
 class KalaparMerchantPage extends StatefulWidget {
   const KalaparMerchantPage({super.key});
   @override
@@ -7377,7 +7405,7 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
   }
 
   @override
-  Widget build(BuildContext context) => DefaultTabController(
+  Widget build(BuildContext context) => Theme(data: _kalaparSellerTheme(context), child: DefaultTabController(
     length: 6,
     child: StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
       stream: _db.collection('kalapar_stores').doc(_storeId).snapshots(),
@@ -7630,8 +7658,7 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
         );
       },
     ),
-  );
-
+   ));
 }
 
 
