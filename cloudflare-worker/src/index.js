@@ -210,6 +210,20 @@ if(path==="kalapar-courier-review"&&method==="POST"){
   await writeDoc(project,access,"kalapar_courier_reviews",reviewId,{orderId,courierUid:order.courierUid,courierName:String(order.courierName||"Kurir"),userUid:actor.uid,userName:String(actor.profile?.displayName||actor.email?.split("@")[0]||"Pengguna"),rating,text:reviewText,isHidden:false,createdAt:new Date().toISOString()});
   return json({ok:true,reviewId},201);
 }
+if(path==="kalapar-shipping-quote"&&method==="POST"){
+  const actor=await verifyUser(request,env,project,access),body=await request.json();
+  const storeId=String(body.storeId||"").trim(),distanceKm=Number(body.distanceKm||0),subtotal=Number(body.subtotal||0);
+  if(!storeId||!Number.isFinite(distanceKm)||distanceKm<0||distanceKm>100||!Number.isFinite(subtotal)||subtotal<0)throw Object.assign(Error("Data penghitungan ongkir tidak valid."),{status:400});
+  const store=await getDoc(project,access,"kalapar_stores",storeId);
+  if(!store||store.isApproved!==true)throw Object.assign(Error("Toko tidak ditemukan atau belum disetujui."),{status:404});
+  const config=await getDoc(project,access,"app_config","public")||{};
+  const baseFee=Math.max(0,Number(config.kalaparBaseShippingFee||5000));
+  const perKmFee=Math.max(0,Number(config.kalaparShippingPerKm||1500));
+  const calculatedFee=Math.max(baseFee,Math.round(baseFee+Math.max(0,distanceKm-1)*perKmFee));
+  const eligible=config.kalaparFreeShippingEnabled!==false&&subtotal>=Number(config.kalaparFreeShippingMinSpend||0);
+  const subsidy=eligible?Math.min(calculatedFee,Math.max(0,Number(config.kalaparFreeShippingMaxSubsidy||0))):0;
+  return json({ok:true,distanceKm,baseShippingFee:calculatedFee,shippingPerKm:perKmFee,shippingSubsidy:subsidy,shippingFee:calculatedFee-subsidy,totalShipping:calculatedFee-subsidy});
+}
 if(path==="kalapar-checkout"&&method==="POST"){
   const actor=await verifyUser(request,env,project,access);
   const body=await request.json(),items=Array.isArray(body.items)?body.items:[],paymentMethod=String(body.paymentMethod||"cod").toLowerCase();
