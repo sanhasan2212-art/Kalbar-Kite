@@ -8689,6 +8689,62 @@ class _KalaparCourierDashboardPageState extends State<KalaparCourierDashboardPag
   }
 }
 
+
+class KalaparOrderTrackingPage extends StatefulWidget {
+  final String orderId;
+  const KalaparOrderTrackingPage({super.key,required this.orderId});
+  @override
+  State<KalaparOrderTrackingPage> createState()=>_KalaparOrderTrackingPageState();
+}
+class _KalaparOrderTrackingPageState extends State<KalaparOrderTrackingPage> {
+  final FirebaseAuth _auth=FirebaseAuth.instance;
+  final FirebaseFirestore _db=FirebaseFirestore.instance;
+  @override
+  Widget build(BuildContext context) {
+    final user=_auth.currentUser;
+    if(user==null)return const _KalaparEmpty(message:'Masuk akun untuk melacak pesanan.');
+    return Theme(data:_kalaparTheme(context),child:Scaffold(
+      appBar:AppBar(title:const Text('Lacak Pesanan')),
+      body:StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
+        stream:_db.collection('kalapar_orders').doc(widget.orderId).snapshots(),
+        builder:(context,snap){
+          if(snap.hasError)return const _KalaparEmpty(message:'Pelacakan belum dapat dimuat.');
+          if(!snap.hasData)return const Center(child:CircularProgressIndicator());
+          final order=snap.data!.data();
+          if(order==null||order['customerUid']!=user.uid)return const _KalaparEmpty(message:'Pesanan tidak ditemukan.');
+          final location=order['courierLocation'] is Map?Map<String,dynamic>.from(order['courierLocation']):<String,dynamic>{};
+          final lat=(location['latitude'] as num?)?.toDouble(),lon=(location['longitude'] as num?)?.toDouble();
+          final status=(order['status']??'pending').toString();
+          final tracking=lat!=null&&lon!=null;
+          final mapUrl=tracking?'https://www.openstreetmap.org/?mlat=$lat&mlon=$lon#map=16/$lat/$lon':'';
+          return ListView(padding:const EdgeInsets.all(16),children:[
+            Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text('Status: ${status.replaceAll('_',' ')}',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:18)),
+              const SizedBox(height:8),
+              Text(status=='pending'?'Menunggu kurir menerima pesanan.':status=='accepted'?'Kurir menerima pesanan.':status=='picked_up'?'Kurir telah mengambil pesanan.':status=='on_delivery'?'Kurir sedang menuju alamatmu.':status=='completed'?'Pesanan selesai.':'Status pesanan diperbarui.'),
+              const SizedBox(height:8),
+              Text('Kurir: ${order['courierName']??'Belum ditugaskan'}'),
+              if((order['courierPhone']??'').toString().isNotEmpty)Text('Telepon: ${order['courierPhone']}'),
+            ]))),
+            Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const Text('Lokasi kurir',style:TextStyle(fontWeight:FontWeight.w900,fontSize:17)),
+              const SizedBox(height:10),
+              if(tracking)...[
+                Text('GPS: ${lat.toStringAsFixed(6)}, ${lon.toStringAsFixed(6)}'),
+                const SizedBox(height:6),
+                SelectableText(mapUrl,style:const TextStyle(color:Color(0xFF167447))),
+                OutlinedButton.icon(onPressed:()=>launchUrl(Uri.parse(mapUrl),mode:LaunchMode.externalApplication),icon:const Icon(Icons.map_outlined),label:const Text('Buka peta')),
+                Text('Diperbarui: ${location['updatedAt']??'baru saja'}',style:const TextStyle(fontSize:11,color:Colors.grey)),
+              ]else const Text('Lokasi akan muncul setelah kurir mulai membagikan GPS saat perjalanan.'),
+            ]))),
+            const Card(child:Padding(padding:EdgeInsets.all(16),child:Text('Chat kurir akan tersedia setelah modul percakapan pesanan diaktifkan.'))),
+          ]);
+        },
+      ),
+    ));
+  }
+}
+
 class KalaparOrderHistoryPage extends StatefulWidget {
   const KalaparOrderHistoryPage({super.key});
   @override
