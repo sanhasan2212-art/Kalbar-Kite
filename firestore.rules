@@ -618,6 +618,9 @@ service cloud.firestore {
         && (resource.data.customerUid == request.auth.uid
           || resource.data.ownerUid == request.auth.uid
           || resource.data.courierUid == request.auth.uid
+          || (resource.data.status == 'pending'
+            && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.courierStatus == 'active'
+            && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.courierAvailability == true)
           || isAdmin());
       allow update: if isAdmin()
         || (signedIn() && resource.data.ownerUid == request.auth.uid
