@@ -14,6 +14,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -7025,6 +7026,48 @@ class _KalaparApplicationPageState extends State<KalaparApplicationPage> {
     _description.dispose(); _notes.dispose(); _vehiclePlate.dispose(); super.dispose();
   }
 
+  double? _latitude, _longitude;
+  bool _locating = false;
+
+  Future<void> _fillAddressFromLocation() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        throw Exception('Izin lokasi belum diberikan. Aktifkan izin lokasi untuk Kalbar Kite.');
+      }
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) throw Exception('Aktifkan layanan lokasi/GPS perangkat terlebih dahulu.');
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)),
+      );
+      final marks = await placemarkFromCoordinates(position.latitude, position.longitude);
+      final place = marks.isNotEmpty ? marks.first : null;
+      final parts = <String>[
+        if ((place?.street ?? '').trim().isNotEmpty) place!.street!.trim(),
+        if ((place?.subThoroughfare ?? '').trim().isNotEmpty) 'No. ${place!.subThoroughfare!.trim()}',
+        if ((place?.subLocality ?? '').trim().isNotEmpty) place!.subLocality!.trim(),
+        if ((place?.locality ?? '').trim().isNotEmpty) place!.locality!.trim(),
+        if ((place?.subAdministrativeArea ?? '').trim().isNotEmpty) place!.subAdministrativeArea!.trim(),
+        if ((place?.administrativeArea ?? '').trim().isNotEmpty) place!.administrativeArea!.trim(),
+        if ((place?.postalCode ?? '').trim().isNotEmpty) place!.postalCode!.trim(),
+        if ((place?.country ?? '').trim().isNotEmpty) place!.country!.trim(),
+      ];
+      _latitude = position.latitude;
+      _longitude = position.longitude;
+      if (parts.isNotEmpty) _address.text = parts.toSet().join(', ');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(parts.isEmpty
+          ? 'Titik lokasi berhasil diambil. Lengkapi alamat secara manual.'
+          : 'Lokasi terdeteksi. Periksa kembali detail alamat, terutama RT/RW.'),
+      ));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lokasi belum bisa diambil: $error')));
+    } finally { if (mounted) setState(() => _locating = false); }
+  }
+
   Future<void> _pickApplicationPhoto(String kind) async {
     try {
       final file = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 78, maxWidth: 1400, maxHeight: 1100);
@@ -7095,6 +7138,8 @@ class _KalaparApplicationPageState extends State<KalaparApplicationPage> {
         'name': _name.text.trim(),
         'phone': _phone.text.trim(),
         'district': _district,
+        'latitude': _latitude,
+        'longitude': _longitude,
         'status': 'pending',
         'createdAt': DateTime.now().toUtc().toIso8601String(),
       };
@@ -7183,8 +7228,14 @@ class _KalaparApplicationPageState extends State<KalaparApplicationPage> {
               onChanged:(v)=>setState(()=>_district=v??_district)),
             const SizedBox(height:12),
             if(isStore)...[
-              TextFormField(controller:_address,maxLines:2,decoration:InputDecoration(
-                labelText:'Alamat lengkap toko',prefixIcon:const Icon(Icons.place_outlined),
+              OutlinedButton.icon(
+                onPressed: _locating ? null : _fillAddressFromLocation,
+                icon: _locating ? const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.my_location),
+                label: Text(_locating ? 'Mendeteksi lokasi…' : 'Gunakan lokasi perangkat'),
+              ),
+              TextFormField(controller:_address,maxLines:3,decoration:InputDecoration(
+                labelText:'Alamat lengkap toko (jalan, nomor, RT/RW, kelurahan)',prefixIcon:const Icon(Icons.place_outlined),
+                helperText:'Lokasi membantu mengisi alamat. RT/RW tetap periksa dan lengkapi manual.',
                 border:OutlineInputBorder(borderRadius:BorderRadius.circular(14))),
                 validator:(v)=>(v==null||v.trim().length<6)?'Alamat toko wajib diisi.':null),
               const SizedBox(height:12),
