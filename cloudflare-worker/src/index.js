@@ -265,9 +265,13 @@ if(path==="kalapar-checkout"&&method==="POST"){
   const config=await getDoc(project,access,"app_config","public")||{};
   const configuredBaseFee=Number(config.kalaparBaseShippingFee);
   const baseShippingFee=Math.max(0,Number.isFinite(configuredBaseFee)?configuredBaseFee:5000);
+  const perKmFee=Math.max(0,Number(config.kalaparShippingPerKm||1500));
+  const shippingDistanceSurcharge=Math.round(Math.max(0,distanceKm-1)*perKmFee);
+  const calculatedShippingFee=Math.max(baseShippingFee,baseShippingFee+shippingDistanceSurcharge);
   const eligible=config.kalaparFreeShippingEnabled!==false&&subtotal>=Math.max(0,Number(config.kalaparFreeShippingMinSpend||0));
-  const shippingSubsidy=eligible?Math.min(baseShippingFee,Math.max(0,Number(config.kalaparFreeShippingMaxSubsidy||0))):0;
-  const shippingFee=baseShippingFee-shippingSubsidy,total=Math.max(0,subtotal-voucherDiscount)+shippingFee;
+  const shippingSubsidy=eligible?Math.min(calculatedShippingFee,Math.max(0,Number(config.kalaparFreeShippingMaxSubsidy||0))):0;
+  const shippingFee=calculatedShippingFee-shippingSubsidy;
+  const total=Math.max(0,subtotal-voucherDiscount)+shippingFee;
   const store=productRows[0].store;
   const orderItems=productRows.map(x=>({productId:x.id,name:String(x.product.name||"Menu"),quantity:x.quantity,unitPrice:x.unitPrice,originalPrice:x.originalPrice,discountPercent:Number(x.product.discountPercent||0),imageUrl:String(x.product.imageUrl||"")}));
   const orderId="kalapar_"+crypto.randomUUID().replace(/-/g,"");
