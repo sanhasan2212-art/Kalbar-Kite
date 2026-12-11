@@ -7258,12 +7258,15 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
   final _description = TextEditingController();
   final _address = TextEditingController();
   final _phone = TextEditingController();
+  final _storeVoucherCode = TextEditingController();
+  final _storeVoucherPercent = TextEditingController(text: '10');
+  final _storeVoucherMinOrder = TextEditingController(text: '25000');
   bool _saving = false;
   String _storeImageUrl = '';
   String get _storeId => 'store_${_auth.currentUser?.uid ?? ''}';
 
   @override
-  void dispose() { _name.dispose(); _description.dispose(); _address.dispose(); _phone.dispose(); super.dispose(); }
+  void dispose() { _name.dispose(); _description.dispose(); _address.dispose(); _phone.dispose(); _storeVoucherCode.dispose(); _storeVoucherPercent.dispose(); _storeVoucherMinOrder.dispose(); super.dispose(); }
 
   Future<void> _pickStorePhoto() async {
     try {
@@ -7392,6 +7395,9 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
         if (_address.text.isEmpty) _address.text = (store['address'] ?? '').toString();
         if (_phone.text.isEmpty) _phone.text = (store['phone'] ?? '').toString();
         if (_storeImageUrl.isEmpty) _storeImageUrl = (store['imageUrl'] ?? store['photoUrl'] ?? '').toString();
+        if (_storeVoucherCode.text.isEmpty) _storeVoucherCode.text = (store['storeVoucherCode'] ?? '').toString();
+        if (_storeVoucherPercent.text == '10' && store['storeVoucherPercent'] != null) _storeVoucherPercent.text = store['storeVoucherPercent'].toString();
+        if (_storeVoucherMinOrder.text == '25000' && store['storeVoucherMinOrder'] != null) _storeVoucherMinOrder.text = store['storeVoucherMinOrder'].toString();
         final storeName = (store['name'] ?? store['storeName'] ?? 'Toko Saya').toString();
         final isOpen = store['isOpen'] == true;
         Widget statCard(IconData icon, String value, String label) => Container(
@@ -7581,7 +7587,26 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
                 SwitchListTile(title:Text('Flash Sale Toko',style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),subtitle:const Text('Tandai produk diskon toko sebagai flash sale.'),value:store['flashSaleEnabled']==true,onChanged:(v)=>storeDoc?.reference.set({'flashSaleEnabled':v},SetOptions(merge:true))),
               ])),
               const SizedBox(height:14),
-              FilledButton.icon(onPressed:()=>DefaultTabController.of(context).animateTo(1),icon:const Icon(Icons.sell_outlined),label:const Text('Atur diskon di produk')),
+              Text('Voucher khusus toko',style:GoogleFonts.fredoka(fontSize:17,fontWeight:FontWeight.w700)),
+              const SizedBox(height:8),
+              TextField(controller:_storeVoucherCode,decoration:const InputDecoration(labelText:'Kode voucher toko',hintText:'Contoh: TOKOHEMAT')),
+              const SizedBox(height:8),
+              Row(children:[
+                Expanded(child:TextField(controller:_storeVoucherPercent,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Diskon voucher (%)'))),
+                const SizedBox(width:8),
+                Expanded(child:TextField(controller:_storeVoucherMinOrder,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Minimum belanja (Rp)'))),
+              ]),
+              const SizedBox(height:10),
+              SizedBox(width:double.infinity,child:FilledButton.icon(
+                onPressed:()=>storeDoc?.reference.set({
+                  'storeVoucherCode':_storeVoucherCode.text.trim().toUpperCase(),
+                  'storeVoucherPercent':(int.tryParse(_storeVoucherPercent.text)??0).clamp(0,90),
+                  'storeVoucherMinOrder':int.tryParse(_storeVoucherMinOrder.text)??0,
+                  'updatedAt':FieldValue.serverTimestamp(),
+                },SetOptions(merge:true)),
+                icon:const Icon(Icons.save_outlined),label:const Text('Simpan Voucher Toko'))),
+              const SizedBox(height:14),
+              FilledButton.icon(onPressed:()=>DefaultTabController.of(context).animateTo(1),icon:const Icon(Icons.sell_outlined),label:const Text('Atur diskon produk')),
             ]),
             StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
               stream:_db.collection('kalapar_reviews').where('storeId',isEqualTo:_storeId).where('isHidden',isEqualTo:false).snapshots(),
