@@ -7107,7 +7107,7 @@ class _KalaparApplicationPageState extends State<KalaparApplicationPage> {
           'imageUrl': _storePhotoUrl,
         });
       } else {
-        data.addAll({'email': user.email ?? '', 'vehicle': _vehicle, 'vehiclePlate': _vehiclePlate.text.trim(), 'address': _address.text.trim(), 'courierPhotoUrl': _courierPhotoUrl, 'vehiclePhotoUrl': _vehiclePhotoUrl, 'photoUrl': _courierPhotoUrl, 'notes': _notes.text.trim()});
+        data.addAll({'email': user.email ?? '', 'vehicle': _vehicle, 'vehiclePlate': _vehiclePlate.text.trim(), 'address': _address.text.trim(), 'courierPhotoUrl': _courierPhotoUrl, 'vehiclePhotoUrl': _vehiclePhotoUrl, 'notes': _notes.text.trim()});
       }
       await _db.collection(collection).add(data);
       if (!mounted) return;
