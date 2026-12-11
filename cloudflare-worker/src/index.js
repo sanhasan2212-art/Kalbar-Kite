@@ -229,6 +229,8 @@ if(path==="kalapar-checkout"&&method==="POST"){
   const body=await request.json(),items=Array.isArray(body.items)?body.items:[],paymentMethod=String(body.paymentMethod||"cod").toLowerCase();
   if(paymentMethod!=="cod")throw Object.assign(Error("Metode pembayaran online belum tersedia. Pilih COD."),{status:400});
   const address=String(body.address||"").trim(),courierNote=String(body.courierNote||"").trim(),voucherCode=String(body.voucherCode||"").trim().toUpperCase(),distanceKm=Number(body.distanceKm||0);
+  const latitude=body.latitude==null?null:Number(body.latitude),longitude=body.longitude==null?null:Number(body.longitude);
+  if((latitude===null)!==(longitude===null)||(latitude!==null&&(!Number.isFinite(latitude)||latitude < -90||latitude > 90||!Number.isFinite(longitude)||longitude < -180||longitude > 180)))throw Object.assign(Error("Koordinat GPS tidak valid."),{status:400});
   if(!items.length||items.length>30)throw Object.assign(Error("Keranjang kosong atau terlalu banyak item."),{status:400});
   if(address.length<8||address.length>500)throw Object.assign(Error("Alamat pengantaran wajib diisi dengan benar."),{status:400});
    if(!Number.isFinite(distanceKm)||distanceKm<0||distanceKm>100)throw Object.assign(Error("Jarak pengantaran tidak valid."),{status:400});
@@ -272,7 +274,7 @@ if(path==="kalapar-checkout"&&method==="POST"){
     customerUid:actor.uid,ownerUid,storeId:productRows[0].product.storeId,
     storeName:String(store.name||store.storeName||"Toko KALAPAR"),items:orderItems,
     subtotal,voucherCode:voucherCode||"",voucherDiscount,shippingFee,shippingSubsidy:subsidy,total,
-    address,courierNote,distanceKm,baseShippingFee:calculatedFee,paymentMethod,status:"pending",createdAt:new Date().toISOString()
+    address,courierNote,latitude,longitude,distanceKm,baseShippingFee:calculatedFee,paymentMethod,status:"pending",createdAt:new Date().toISOString()
   });
   for(const x of productRows)await writeDoc(project,access,"kalapar_products",x.id,{...x.product,stock:Number(x.product.stock||0)-x.quantity,updatedAt:new Date().toISOString()});
   if(voucher&&voucherRow){await writeDoc(project,access,"kalapar_vouchers",voucherRow.id,{...voucher,usedCount:Number(voucher.usedCount||0)+1});}
