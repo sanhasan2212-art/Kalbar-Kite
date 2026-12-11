@@ -7463,6 +7463,30 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
             ]),
             const SizedBox(height: 8), Text((p['description'] ?? '').toString()),
             const SizedBox(height: 14),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              if (Store.kalaparFreeShippingEnabled)
+                const Chip(avatar: Icon(Icons.delivery_dining, color: Color(0xFF167447), size: 18),
+                  label: Text('Subsidi ongkir owner')),
+              if (discountPercent > 0)
+                Chip(avatar: const Icon(Icons.local_offer_outlined, color: Colors.red, size: 18),
+                  label: Text('Diskon toko $discountPercent%')),
+            ]),
+            StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
+              stream: _db.collection('kalapar_stores').doc((p['storeId'] ?? '').toString()).snapshots(),
+              builder: (context, storeSnap) {
+                final store = storeSnap.data?.data() ?? <String,dynamic>{};
+                final storeName = (store['name'] ?? store['storeName'] ?? p['storeName'] ?? 'Toko KALAPAR').toString();
+                if (storeName.isEmpty) return const SizedBox.shrink();
+                return Card(color: const Color(0xFFF2F8F4), child: ListTile(
+                  leading: const Icon(Icons.storefront_rounded, color: Color(0xFF167447)),
+                  title: Text(storeName, style: const TextStyle(fontWeight: FontWeight.w900)),
+                  subtitle: Text((store['district'] ?? store['address'] ?? 'Mitra KALAPAR').toString()),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () { if (storeSnap.data?.exists == true) Navigator.push(context, MaterialPageRoute(builder: (_) => KalaparStorePage(storeId: (p['storeId'] ?? '').toString(), store: store))); },
+                ));
+              },
+            ),
+            const SizedBox(height: 14),
             StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
               stream: _db.collection('kalapar_reviews').where('productId', isEqualTo: widget.productId).where('isHidden', isEqualTo: false).snapshots(),
               builder: (context, snap) {
@@ -7493,6 +7517,40 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
                     trailing: Text('★ ' + (r['rating'] ?? 0).toString()));
                 }).toList());
               }),
+            const Divider(),
+            const Text('Tambah Menu Lainnya', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            SizedBox(height: 142, child: StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+              stream: _db.collection('kalapar_products').where('storeId', isEqualTo: (p['storeId'] ?? '').toString()).where('isActive', isEqualTo: true).snapshots(),
+              builder: (context, moreSnap) {
+                final docs = (moreSnap.data?.docs ?? []).where((doc) => doc.id != widget.productId).toList();
+                if (docs.isEmpty) return const Center(child: Text('Belum ada menu lainnya dari toko ini.'));
+                return ListView.separated(scrollDirection: Axis.horizontal, itemCount: docs.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 9),
+                  itemBuilder: (context, i) {
+                    final doc = docs[i], item = doc.data();
+                    final photo = _normalizeImageUrl((item['imageUrl'] ?? '').toString());
+                    final rawPrice = (item['price'] as num?)?.toInt() ?? 0;
+                    final pct = ((item['discountPercent'] as num?)?.toInt() ?? 0).clamp(0, 90);
+                    final finalPrice = (rawPrice * (100-pct) / 100).round();
+                    return SizedBox(width: 210, child: Card(clipBehavior: Clip.antiAlias, child: InkWell(
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => KalaparProductPage(productId: doc.id, product: item))),
+                      child: Row(children: [
+                        SizedBox(width: 86, height: double.infinity, child: photo.isEmpty
+                          ? const ColoredBox(color: Color(0xFFE4F1E8), child: Icon(Icons.fastfood, color: Color(0xFF167447)))
+                          : CachedNetworkImage(imageUrl: photo, fit: BoxFit.cover)),
+                        Expanded(child: Padding(padding: const EdgeInsets.all(8), child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [Text((item['name'] ?? 'Menu').toString(), maxLines: 2, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w900)),
+                            Text('Rp $finalPrice', style: const TextStyle(color: Color(0xFF167447), fontWeight: FontWeight.w900)),
+                          ],
+                        ))),
+                      ]),
+                    )));
+                  });
+              },
+            )),
             const Divider(),
             const Text('Beri rating', style: TextStyle(fontWeight: FontWeight.w900)),
             Row(children: List.generate(5, (i) => IconButton(
