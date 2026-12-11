@@ -8258,6 +8258,157 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
   ));
 }
 
+class KalaparOrderHistoryPage extends StatefulWidget {
+  const KalaparOrderHistoryPage({super.key});
+  @override
+  State<KalaparOrderHistoryPage> createState() => _KalaparOrderHistoryPageState();
+}
+
+class _KalaparOrderHistoryPageState extends State<KalaparOrderHistoryPage> {
+  Future<void> _rateOrderItem(String orderId, Map<String,dynamic> item) async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    final productId = (item['productId'] ?? '').toString();
+    if (productId.isEmpty) return;
+    final reviewId = '${orderId}_${productId}_${user.uid}'.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    final reviewRef = _db.collection('kalapar_reviews').doc(reviewId);
+    final existing = await reviewRef.get();
+    if (existing.exists) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Produk ini sudah kamu beri ulasan.')));
+      return;
+    }
+    int rating = 5;
+    final comment = TextEditingController();
+    final result = await showDialog<int>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialog) => AlertDialog(
+        title: Text('Ulas ${item['name'] ?? 'Produk'}'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Bagaimana pengalamanmu dengan menu ini?'),
+          const SizedBox(height: 8),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: List.generate(5, (i) => IconButton(
+            onPressed: () => setDialog(() => rating = i + 1),
+            icon: Icon(i < rating ? Icons.star_rounded : Icons.star_outline_rounded,
+              color: const Color(0xFFE0A400), size: 30),
+          ))),
+          TextField(controller: comment, maxLines: 3, maxLength: 500,
+            decoration: const InputDecoration(hintText: 'Tulis ulasan (opsional)', border: OutlineInputBorder())),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, rating), child: const Text('Kirim ulasan')),
+        ],
+      ),
+    ));
+    if (result == null) { comment.dispose(); return; }
+    try {
+      await reviewRef.set({
+        'orderId': orderId, 'productId': productId,
+        'productName': item['name'] ?? 'Menu',
+        'storeId': item['storeId'] ?? '',
+        'ownerUid': item['ownerUid'] ?? '',
+        'userUid': user.uid,
+        'userName': user.displayName ?? user.email?.split('@').first ?? 'Pengguna',
+        'rating': result, 'text': comment.text.trim(),
+        'isHidden': false, 'createdAt': FieldValue.serverTimestamp(),
+      });
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ulasan berhasil dikirim. Terima kasih!')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal mengirim ulasan: $e')));
+    } finally { comment.dispose(); }
+  }
+
+  @override
+  Widget build(BuildContext context) => Theme(
+    data: _kalaparTheme(context),
+    child: Scaffold(
+      appBar: AppBar(title: const Text('Riwayat Pesanan')),
+      body: _auth.currentUser == null
+        ? const _KalaparEmpty(message: 'Masuk akun untuk melihat riwayat pesanan.')
+        : StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+          stream: _db.collection('kalapar_orders')
+            .where('customerUid', isEqualTo: _auth.currentUser!.uid).snapshots(),
+          builder: (context, snap) {
+            if (snap.hasError) return const _KalaparEmpty(message: 'Riwayat pesanan belum dapat dimuat.');
+            if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+            final docs = [...snap.data!.docs]..sort((a,b) {
+              final da = a.data()['createdAt']; final db = b.data()['createdAt'];
+              final sa = da is Timestamp ? da.millisecondsSinceEpoch : DateTime.tryParse(da?.toString() ?? '')?.millisecondsSinceEpoch ?? 0;
+              final sb = db is Timestamp ? db.millisecondsSinceEpoch : DateTime.tryParse(db?.toString() ?? '')?.millisecondsSinceEpoch ?? 0;
+              return sb.compareTo(sa);
+            });
+            if (docs.isEmpty) return const _KalaparEmpty(message: 'Belum ada pesanan. Pesanan yang kamu buat akan muncul di sini.');
+            return ListView.separated(
+              padding: const EdgeInsets.all(14), itemCount: docs.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              itemBuilder: (context, index) {
+                final doc = docs[index], order = doc.data();
+                final status = (order['status'] ?? 'pending').toString();
+                final completed = status == 'completed';
+                final items = (order['items'] is List ? order['items'] as List : const [])
+                  .whereType<Map>().map((x) => Map<String,dynamic>.from(x)).toList();
+                return Card(
+                  color: Colors.white, elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
+                    side: const BorderSide(color: Color(0xFFE1E9E3))),
+                  child: Padding(padding: const EdgeInsets.all(13), child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        const Icon(Icons.receipt_long_rounded, color: Color(0xFF167447)),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text((order['storeName'] ?? 'Toko KALAPAR').toString(),
+                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15))),
+                        Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                          decoration: BoxDecoration(color: completed ? const Color(0xFFE5F5EA) : const Color(0xFFF3F4F3),
+                            borderRadius: BorderRadius.circular(20)),
+                          child: Text(completed ? 'Selesai' : status.replaceAll('_', ' '),
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800,
+                              color: completed ? const Color(0xFF167447) : const Color(0xFF626B65)))),
+                      ]),
+                      const SizedBox(height: 8),
+                      ...items.map((item) {
+                        final productId = (item['productId'] ?? '').toString();
+                        final reviewId = '${doc.id}_${productId}_${_auth.currentUser!.uid}'.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+                        return FutureBuilder<DocumentSnapshot<Map<String,dynamic>>>(
+                          future: _db.collection('kalapar_reviews').doc(reviewId).get(),
+                          builder: (context, reviewSnap) => Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 7),
+                            child: Row(children: [
+                              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text((item['name'] ?? 'Menu').toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
+                                Text('${item['quantity'] ?? 1} × Rp ${item['unitPrice'] ?? item['price'] ?? 0}',
+                                  style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                              ])),
+                              if (completed)
+                                reviewSnap.data?.exists == true
+                                  ? const Text('★ Sudah diulas', style: TextStyle(fontSize: 11, color: Color(0xFF167447), fontWeight: FontWeight.w700))
+                                  : TextButton.icon(
+                                      onPressed: () => _rateOrderItem(doc.id, item),
+                                      icon: const Icon(Icons.star_outline_rounded, size: 17),
+                                      label: const Text('Beri ulasan'),
+                                    ),
+                            ]),
+                          ),
+                        );
+                      }),
+                      const Divider(height: 18),
+                      Row(children: [
+                        const Expanded(child: Text('Total pesanan', style: TextStyle(color: Colors.grey, fontSize: 12))),
+                        Text('Rp ${order['total'] ?? 0}', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF167447))),
+                      ]),
+                      const SizedBox(height: 4),
+                      Text('Pembayaran: ${(order['paymentMethod'] ?? 'cod').toString().toUpperCase()}',
+                        style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                    ],
+                  )),
+                );
+              },
+            );
+          },
+        ),
+    ),
+  );
+}
+
 class KalaparFavoritesPage extends StatefulWidget {
   const KalaparFavoritesPage({super.key});
   @override
@@ -8367,6 +8518,11 @@ class _KalaparPageState extends State<KalaparPage> {
               tooltip: 'Notifikasi',
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BroadcastNotificationsPage())),
               icon: const Icon(Icons.notifications_none_rounded),
+            ),
+            IconButton(
+              tooltip: 'Riwayat Pesanan',
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const KalaparOrderHistoryPage())),
+              icon: const Icon(Icons.receipt_long_outlined),
             ),
             IconButton(
               tooltip: 'Favorit',
