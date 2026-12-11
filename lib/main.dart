@@ -7297,7 +7297,7 @@ class _KalaparApplicationPageState extends State<KalaparApplicationPage> {
               ),
               TextFormField(controller:_address,maxLines:3,decoration:InputDecoration(
                 labelText:'Alamat domisili kurir (jalan, nomor, RT/RW, kelurahan)',prefixIcon:const Icon(Icons.home_outlined),
-                helperText:'Lokasi membantu mengisi alamat. RT/RW tetap periksa dan lengkapi manual.',
+                filled:false, contentPadding:const EdgeInsets.symmetric(horizontal:14, vertical:18),
                 border:OutlineInputBorder(borderRadius:BorderRadius.circular(14))),
                 validator:(v)=>(v==null||v.trim().length<8)?'Alamat domisili wajib diisi.':null),
               const SizedBox(height:12),
@@ -7977,6 +7977,14 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
       );
       return;
     }
+    final storeCheck = await _db.collection('kalapar_stores')
+        .doc((widget.product['storeId'] ?? '').toString()).get();
+    if (storeCheck.data()?['isOpen'] != true) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Toko sedang TUTUP. Produk belum bisa dipesan.')),
+      );
+      return;
+    }
     if (_quickAddress.text.trim().length < 8) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Isi alamat pengantaran lengkap terlebih dahulu.')),
@@ -8067,14 +8075,66 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
             ]),
             const SizedBox(height: 8), Text((p['description'] ?? '').toString()),
             const SizedBox(height: 14),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              if (Store.kalaparFreeShippingEnabled)
-                const Chip(avatar: Icon(Icons.delivery_dining, color: Color(0xFF167447), size: 18),
-                  label: Text('Subsidi ongkir owner')),
-              if (discountPercent > 0)
-                Chip(avatar: const Icon(Icons.local_offer_outlined, color: Colors.red, size: 18),
-                  label: Text('Diskon toko $discountPercent%')),
-            ]),
+            StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+              stream: _db.collection('kalapar_reviews')
+                .where('productId', isEqualTo: widget.productId)
+                .where('isHidden', isEqualTo: false).snapshots(),
+              builder: (context, reviewSnap) {
+                final reviews = (reviewSnap.data?.docs ?? [])
+                  .where((x) => x.data()['isHidden'] != true).toList();
+                final average = reviews.isEmpty ? 0.0 : reviews
+                  .map((x) => (x.data()['rating'] as num?)?.toDouble() ?? 0)
+                  .reduce((a, b) => a + b) / reviews.length;
+                return Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  if (Store.kalaparFreeShippingEnabled)
+                    const Chip(avatar: Icon(Icons.delivery_dining, color: Color(0xFF167447), size: 18),
+                      label: Text('Subsidi ongkir owner')),
+                  if (discountPercent > 0)
+                    Chip(avatar: const Icon(Icons.local_offer_outlined, color: Colors.red, size: 18),
+                      label: Text('Diskon toko $discountPercent%')),
+                  ActionChip(
+                    avatar: const Icon(Icons.star_rounded, color: Color(0xFFFFC107), size: 19),
+                    label: Text('${average.toStringAsFixed(1)} · ${reviews.length} ulasan',
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                    onPressed: () => showModalBottomSheet(
+                      context: context, isScrollControlled: true, showDragHandle: true,
+                      builder: (ctx) => SafeArea(child: SizedBox(
+                        height: MediaQuery.of(ctx).size.height * .68,
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                            child: Row(children: [
+                              const Text('Ulasan pelanggan', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                              const Spacer(),
+                              const Icon(Icons.star_rounded, color: Color(0xFFFFC107)),
+                              Text(' ${average.toStringAsFixed(1)}', style: const TextStyle(fontWeight: FontWeight.w900)),
+                            ])),
+                          Expanded(child: reviews.isEmpty
+                            ? const Center(child: Text('Belum ada ulasan untuk produk ini.'))
+                            : ListView.separated(
+                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                itemCount: reviews.length,
+                                separatorBuilder: (_, __) => const Divider(height: 1),
+                                itemBuilder: (ctx, i) {
+                                  final r = reviews[i].data();
+                                  return ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    title: Text((r['userName'] ?? 'Pengguna').toString(),
+                                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                                    subtitle: Text((r['text'] ?? 'Tidak ada komentar.').toString()),
+                                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                                      const Icon(Icons.star_rounded, color: Color(0xFFFFC107), size: 17),
+                                      Text(' ${r['rating'] ?? 0}'),
+                                    ]),
+                                  );
+                                },
+                              )),
+                        ]),
+                      )),
+                    ),
+                  ),
+                ]);
+              },
+            ),
             StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
               stream: _db.collection('kalapar_stores').doc((p['storeId'] ?? '').toString()).snapshots(),
               builder: (context, storeSnap) {
@@ -8085,7 +8145,9 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
                   leading: const Icon(Icons.storefront_rounded, color: Color(0xFF167447)),
                   title: Text(storeName, style: const TextStyle(fontWeight: FontWeight.w900)),
                   subtitle: Text((store['district'] ?? store['address'] ?? 'Mitra KALAPAR').toString()),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: store['isOpen'] == true
+                    ? const Icon(Icons.chevron_right)
+                    : const Text('TUTUP', style: TextStyle(color: Color(0xFFB42318), fontWeight: FontWeight.w900, fontSize: 11)),
                   onTap: () { if (storeSnap.data?.exists == true) Navigator.push(context, MaterialPageRoute(builder: (_) => KalaparStorePage(storeId: (p['storeId'] ?? '').toString(), store: store))); },
                 ));
               },
@@ -8122,6 +8184,12 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
                 final storeId = (p['storeId'] ?? '').toString();
                 final storeSnap = await _db.collection('kalapar_stores').doc(storeId).get();
                 final storeData = storeSnap.data() ?? <String,dynamic>{};
+                if (storeData['isOpen'] != true) {
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Toko sedang TUTUP. Produk belum bisa ditambahkan.')),
+                  );
+                  return;
+                }
                 KalaparCartState.add({'productId':widget.productId,'storeId':storeId,
                   'ownerUid':p['ownerUid'] ?? '', 'storeName':storeData['name'] ?? storeData['storeName'] ?? p['storeName'] ?? 'Toko KALAPAR',
                   'name':name,'price':price,'originalPrice':originalPrice,'discountPercent':discountPercent,'imageUrl':image});
@@ -8235,21 +8303,6 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
                 ],
               ),
             ),
-            const SizedBox(height: 24),
-            const Text('Ulasan pelanggan', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
-            StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-              stream: _db.collection('kalapar_reviews').where('productId', isEqualTo: widget.productId).where('isHidden', isEqualTo: false).snapshots(),
-              builder: (context, snap) {
-                final rows = (snap.data?.docs ?? []).where((x) => x.data()['isHidden'] != true).toList();
-                if (rows.isEmpty) return const Text('Belum ada ulasan.');
-                return Column(children: rows.map((doc) {
-                  final r = doc.data();
-                  return ListTile(contentPadding: EdgeInsets.zero,
-                    title: Text((r['userName'] ?? 'Pengguna').toString()),
-                    subtitle: Text((r['text'] ?? '').toString()),
-                    trailing: Text('★ ' + (r['rating'] ?? 0).toString()));
-                }).toList());
-              }),
             const Divider(),
             const Text('Tambah Menu Lainnya', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
@@ -9187,6 +9240,7 @@ class KalaparStorePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final name = (store['name'] ?? store['storeName'] ?? 'Toko Kalapar').toString();
     final image = _normalizeImageUrl((store['imageUrl'] ?? store['photoUrl'] ?? '').toString());
+    final storeIsOpen = store['isOpen'] == true;
     return Theme(data: _kalaparTheme(context), child: BackPage(title: name, child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: _db.collection('kalapar_products').where('storeId', isEqualTo: storeId).snapshots(),
       builder: (context, snapshot) {
@@ -9200,7 +9254,14 @@ class KalaparStorePage extends StatelessWidget {
               ? Container(color: const Color(0xFFE4F1E8), child: const Icon(Icons.restaurant, color: Color(0xFF167447), size: 54))
               : CachedNetworkImage(imageUrl: image, fit: BoxFit.cover))),
           const SizedBox(height: 12),
-          Text(name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+          Row(children: [
+            Expanded(child: Text(name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900))),
+            if (!storeIsOpen) Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+              decoration: BoxDecoration(color: const Color(0xFFFFEEEE), borderRadius: BorderRadius.circular(20)),
+              child: const Text('TUTUP', style: TextStyle(color: Color(0xFFB42318), fontWeight: FontWeight.w900, fontSize: 11)),
+            ),
+          ]),
           Text((store['address'] ?? store['district'] ?? 'Kalimantan Barat').toString(),
             style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
           const SizedBox(height: 18),
@@ -9219,9 +9280,11 @@ class KalaparStorePage extends StatelessWidget {
                   : CachedNetworkImage(imageUrl: photo, fit: BoxFit.cover))),
               title: Text((item['name'] ?? 'Menu').toString(), style: const TextStyle(fontWeight: FontWeight.w900)),
               subtitle: Text((item['description'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis),
-              trailing: Text(priceLabel, style: const TextStyle(color: Color(0xFF167447), fontWeight: FontWeight.w900)),
-              onTap: () => Navigator.push(context, MaterialPageRoute(
-                builder: (_) => KalaparProductPage(productId: doc.id, product: {...item, 'storeName': name, 'ownerUid': store['ownerUid'] ?? ''}))),
+              trailing: storeIsOpen
+                ? Text(priceLabel, style: const TextStyle(color: Color(0xFF167447), fontWeight: FontWeight.w900))
+                : const Text('TUTUP', style: TextStyle(color: Color(0xFFB42318), fontWeight: FontWeight.w900)),
+              onTap: storeIsOpen ? () => Navigator.push(context, MaterialPageRoute(
+                builder: (_) => KalaparProductPage(productId: doc.id, product: {...item, 'storeName': name, 'ownerUid': store['ownerUid'] ?? ''}))) : null,
             ),
             );
           }),
