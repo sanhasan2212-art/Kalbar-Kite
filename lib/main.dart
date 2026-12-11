@@ -8383,22 +8383,26 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
   bool _sending = false;
   @override
   void dispose() { _address.dispose(); _note.dispose(); _voucher.dispose(); super.dispose(); }
+  Future<Map<String,dynamic>> _fetchShippingQuote(String storeId, int subtotal) async {
+    final user=_auth.currentUser;
+    if(user==null)throw Exception('Masuk akun terlebih dahulu.');
+    final token=await user.getIdToken();
+    final response=await http.post(Uri.parse('https://kalbarkite.dcxcomunity.my.id/api/kalapar-shipping-quote'),
+      headers:{'Authorization':'Bearer $token','Content-Type':'application/json'},
+      body:jsonEncode({'storeId':storeId,'distanceKm':_distanceKm,'subtotal':subtotal})).timeout(const Duration(seconds:20));
+    final data=jsonDecode(response.body) as Map<String,dynamic>;
+    if(response.statusCode<200||response.statusCode>=300||data['ok']!=true)throw Exception(data['error']??'Gagal menghitung ongkir.');
+    return data;
+  }
   Future<void> _checkout(List<Map<String,dynamic>> items) async {
     final user = _auth.currentUser;
     if (user == null) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Masuk akun untuk memesan.'))); return; }
     if (_address.text.trim().length < 8) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Alamat pengantaran wajib lengkap.'))); return; }
     if (items.map((x) => x['storeId']).toSet().length != 1) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Checkout satu toko per pesanan.'))); return; }
     final subtotal = items.fold<int>(0, (sum,x) => sum + ((x['price'] as num?)?.toInt() ?? 0) * (x['quantity'] as int? ?? 1));
-    final eligibleForFreeShipping = Store.kalaparFreeShippingEnabled && subtotal >= Store.kalaparFreeShippingMinSpend;
-    final shippingSubsidy = eligibleForFreeShipping
-        ? Store.kalaparFreeShippingMaxSubsidy.clamp(0, Store.kalaparBaseShippingFee)
-        : 0;
-    final shippingFee = (Store.kalaparBaseShippingFee - shippingSubsidy).clamp(0, Store.kalaparBaseShippingFee);
-    final total = subtotal + shippingFee;
     setState(() => _sending = true);
     try {
-      final token = await user.getIdToken();
-      if (token == null || token.isEmpty) throw Exception('Sesi login tidak valid. Silakan masuk ulang.');
+      final quote=await _fetchShippingQuote(items.first['storeId'].toString(),subtotal);
       final response = await http.post(
         Uri.parse('https://kalbarkite.dcxcomunity.my.id/api/kalapar-checkout'),
         headers: {'Authorization':'Bearer $token','Content-Type':'application/json'},
@@ -8406,6 +8410,7 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
           'items': items.map((x) => {'productId':x['productId'],'quantity':x['quantity']}).toList(),
           'address':_address.text.trim(),'courierNote':_note.text.trim(),
           'voucherCode':_voucher.text.trim().toUpperCase(),
+          'distanceKm':_distanceKm,
           'paymentMethod':'cod',
         }),
       ).timeout(const Duration(seconds: 25));
