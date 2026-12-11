@@ -8039,26 +8039,62 @@ class _KalaparFavoritesPageState extends State<KalaparFavoritesPage> {
     () async { await KalaparCartState.loadFavorites(); if (mounted) setState(() {}); }();
   }
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Favorit KALAPAR')),
-    body: StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-      stream: _db.collection('kalapar_products').where('isActive', isEqualTo: true).snapshots(),
-      builder: (context, snap) {
-        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-        final docs = snap.data!.docs.where((x) => KalaparCartState.favorites.contains(x.id)).toList();
-        if (docs.isEmpty) return const _KalaparEmpty(message: 'Belum ada menu favorit. Tekan ikon hati pada makanan untuk menyimpannya.');
-        return ListView(padding: const EdgeInsets.all(14), children: docs.map((doc) {
-          final p=doc.data();
-          return Card(child: ListTile(
-            leading: const Icon(Icons.restaurant, color: Color(0xFF167447)),
-            title: Text((p['name']??'Menu').toString()),
-            subtitle: Text('Rp '+((p['price'] as num?)?.toInt()??0).toString()),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => KalaparProductPage(productId:doc.id,product:p))),
-            trailing: IconButton(icon: const Icon(Icons.favorite,color:Colors.red),
-              onPressed: () async { await KalaparCartState.toggleFavorite(doc.id); if (mounted) setState(() {}); }),
-          ));
-        }).toList());
-      },
+  Widget build(BuildContext context) => Theme(
+    data: _kalaparTheme(context),
+    child: Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(title: const Text('Favorit KALAPAR')),
+      body: StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+        stream: _db.collection('kalapar_products').where('isActive', isEqualTo: true).snapshots(),
+        builder: (context, productSnap) => StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+          stream: _db.collection('kalapar_stores').where('isApproved', isEqualTo: true).snapshots(),
+          builder: (context, storeSnap) {
+            if (!productSnap.hasData || !storeSnap.hasData) return const Center(child: CircularProgressIndicator());
+            final products = productSnap.data!.docs.where((x) => KalaparCartState.favorites.contains(x.id)).toList();
+            final stores = storeSnap.data!.docs.where((x) => KalaparCartState.favorites.contains('store:${x.id}')).toList();
+            if (products.isEmpty && stores.isEmpty) return const _KalaparEmpty(message: 'Belum ada favorit. Tekan ikon hati pada toko atau makanan untuk menyimpannya.');
+            return ListView(padding: const EdgeInsets.all(14), children: [
+              if (stores.isNotEmpty) ...[
+                Text('Toko Favorit',style:GoogleFonts.fredoka(fontSize:19,fontWeight:FontWeight.w700)),
+                const SizedBox(height:8),
+                ...stores.map((doc) {
+                  final d=doc.data();final image=_normalizeImageUrl((d['imageUrl']??d['photoUrl']??'').toString());
+                  return Card(color:Colors.white,elevation:0,margin:const EdgeInsets.only(bottom:8),
+                    shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15),side:const BorderSide(color:Color(0xFFE9ECE9))),
+                    child:ListTile(
+                      leading:ClipRRect(borderRadius:BorderRadius.circular(10),child:SizedBox(width:56,height:56,
+                        child:image.isEmpty?const ColoredBox(color:Color(0xFFE4F5EA),child:Icon(Icons.storefront,color:Color(0xFF167447))):CachedNetworkImage(imageUrl:image,fit:BoxFit.cover))),
+                      title:Text((d['name']??d['storeName']??'Toko').toString(),style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),
+                      subtitle:Text((d['district']??'Kalimantan Barat').toString()),
+                      onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>KalaparStorePage(storeId:doc.id,store:d))),
+                      trailing:IconButton(icon:const Icon(Icons.favorite,color:Colors.red),onPressed:()async{await KalaparCartState.toggleFavorite('store:${doc.id}');if(mounted)setState((){});}),
+                    ));
+                }),
+              ],
+              if (products.isNotEmpty) ...[
+                const SizedBox(height:8),
+                Text('Menu Favorit',style:GoogleFonts.fredoka(fontSize:19,fontWeight:FontWeight.w700)),
+                const SizedBox(height:8),
+                ...products.map((doc) {
+                  final p=doc.data();final image=_normalizeImageUrl((p['imageUrl']??'').toString());
+                  final raw=(p['price'] as num?)?.toInt()??0;final pct=((p['discountPercent'] as num?)?.toInt()??0).clamp(0,90);
+                  final price=(raw*(100-pct)/100).round();
+                  return Card(color:Colors.white,elevation:0,margin:const EdgeInsets.only(bottom:8),
+                    shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15),side:const BorderSide(color:Color(0xFFE9ECE9))),
+                    child:ListTile(
+                      leading:ClipRRect(borderRadius:BorderRadius.circular(10),child:SizedBox(width:56,height:56,
+                        child:image.isEmpty?const ColoredBox(color:Color(0xFFE4F5EA),child:Icon(Icons.restaurant,color:Color(0xFF167447))):CachedNetworkImage(imageUrl:image,fit:BoxFit.cover))),
+                      title:Text((p['name']??'Menu').toString(),style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),
+                      subtitle:Text('Rp $price'),
+                      onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>KalaparProductPage(productId:doc.id,product:p))),
+                      trailing:IconButton(icon:const Icon(Icons.favorite,color:Colors.red),onPressed:()async{await KalaparCartState.toggleFavorite(doc.id);if(mounted)setState((){});}),
+                    ));
+                }),
+              ],
+            ]);
+          },
+        ),
+      ),
     ),
   );
 }
