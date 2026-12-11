@@ -7337,11 +7337,16 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
     final price = TextEditingController(text: product?.data()?['price']?.toString() ?? '');
     final category = TextEditingController(text: product?.data()?['category']?.toString() ?? '');
     final imageUrl = TextEditingController(text: product?.data()?['imageUrl']?.toString() ?? '');
+    final imageUrls = <String>[];
+    final savedImages = product?.data()?['imageUrls'];
+    if (savedImages is List) imageUrls.addAll(savedImages.whereType<String>().where((x) => x.trim().isNotEmpty));
+    if (imageUrls.isEmpty && imageUrl.text.trim().isNotEmpty) imageUrls.add(imageUrl.text.trim());
+    bool uploadingPhoto = false;
     final stock = TextEditingController(text: product?.data()?['stock']?.toString() ?? '0');
     final discount = TextEditingController(text: product?.data()?['discountPercent']?.toString() ?? '0');
     final user = _auth.currentUser;
     if (user == null) return;
-    final saved = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+    final saved = await showDialog<bool>(context: context, builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, setDialogState) => AlertDialog(
       title: Text(product == null ? 'Tambah produk' : 'Edit produk'),
       content: Form(key: formKey, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Nama produk'),
@@ -7350,8 +7355,36 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
         TextFormField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Harga (Rupiah)'),
           validator: (v) => (int.tryParse(v ?? '') ?? 0) <= 0 ? 'Harga harus lebih dari nol.' : null),
         TextFormField(controller: category, decoration: const InputDecoration(labelText: 'Kategori')),
+        Align(alignment:Alignment.centerLeft,child:Text('Foto Produk · Maksimal 9 foto',style:GoogleFonts.fredoka(fontWeight:FontWeight.w700))),
+        const SizedBox(height:8),
+        if(imageUrls.isNotEmpty) Wrap(spacing:8,runSpacing:8,children:imageUrls.asMap().entries.map((entry)=>SizedBox(
+          width:76,height:76,child:Stack(fit:StackFit.expand,children:[
+            ClipRRect(borderRadius:BorderRadius.circular(10),child:CachedNetworkImage(imageUrl:entry.value,fit:BoxFit.cover)),
+            Positioned(right:2,top:2,child:Material(color:Colors.black54,shape:const CircleBorder(),child:InkWell(
+              customBorder:const CircleBorder(),onTap:()=>setDialogState(()=>imageUrls.removeAt(entry.key)),
+              child:const Padding(padding:EdgeInsets.all(3),child:Icon(Icons.close,color:Colors.white,size:14))))),
+          ]),
+        )).toList()),
+        const SizedBox(height:8),
+        OutlinedButton.icon(
+          onPressed:uploadingPhoto||imageUrls.length>=9?null:()async{
+            try{
+              final file=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:80,maxWidth:1400,maxHeight:1400);
+              if(file==null)return;
+              setDialogState(()=>uploadingPhoto=true);
+              final url=await Store.uploadImage(file.path,'kalapar/products');
+              setDialogState(()=>imageUrls.add(url));
+              if(imageUrl.text.trim().isEmpty)imageUrl.text=url;
+            }catch(error){
+              if(dialogContext.mounted)ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content:Text('Foto produk gagal diunggah: $error')));
+            }finally{if(dialogContext.mounted)setDialogState(()=>uploadingPhoto=false);}
+          },
+          icon:uploadingPhoto?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.add_photo_alternate_outlined),
+          label:Text(uploadingPhoto?'Mengunggah foto…':'Tambah Foto Produk'),
+        ),
         TextFormField(controller: imageUrl, keyboardType: TextInputType.url,
-          decoration: const InputDecoration(labelText: 'URL foto produk (HTTPS)')),
+          decoration: const InputDecoration(labelText: 'Atau tempel URL foto HTTPS')),
+
         TextFormField(controller: stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Stok'),
           validator: (v) => (int.tryParse(v ?? '') ?? -1) < 0 ? 'Stok tidak valid.' : null),
         TextFormField(controller: discount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Diskon toko (%) · 0–90'),
@@ -7364,7 +7397,7 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
           try {
             final data = {'storeId':_storeId,'ownerUid':user.uid,'name':name.text.trim(),
               'description':description.text.trim(),'price':int.parse(price.text),
-              'category':category.text.trim(),'imageUrl':imageUrl.text.trim(),
+              'category':category.text.trim(),'imageUrl':imageUrls.isNotEmpty?imageUrls.first:imageUrl.text.trim(),'imageUrls':imageUrls.isNotEmpty?imageUrls:<String>[if(imageUrl.text.trim().isNotEmpty)imageUrl.text.trim()],
               'stock':int.parse(stock.text),
               'discountPercent':int.parse(discount.text),'isActive':true,
               'updatedAt':FieldValue.serverTimestamp()};
@@ -7379,7 +7412,7 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
           }
         }, child: const Text('Simpan')),
       ],
-    ));
+    )));
     name.dispose(); description.dispose(); price.dispose(); category.dispose(); imageUrl.dispose(); stock.dispose(); discount.dispose();
     if (saved == true && mounted) setState(() {});
   }
