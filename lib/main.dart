@@ -7956,12 +7956,20 @@ class _KalaparPageState extends State<KalaparPage> {
           itemCount: _categories.length, separatorBuilder: (_, __) => const SizedBox(width: 8),
           itemBuilder: (context, index) {
             final item = _categories[index]; final selected = _category == item;
-            return ChoiceChip(
-              label: Text(item, style: TextStyle(fontWeight: FontWeight.w800,
-                color: selected ? Colors.white : Theme.of(context).colorScheme.onSurface)),
-              selected: selected, selectedColor: _green, backgroundColor: Colors.white,
-              side: const BorderSide(color: Color(0xFFE0E5E0)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-              onSelected: (_) => setState(() => _category = item),
+            return Material(
+              color: selected ? _green : Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => setState(() => _category = item),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: selected ? _green : const Color(0xFFE0E5E0))),
+                  child: Text(item, style: TextStyle(fontWeight: FontWeight.w800,
+                    color: selected ? Colors.white : const Color(0xFF171717))),
+                ),
+              ),
             );
           },
         ))),
