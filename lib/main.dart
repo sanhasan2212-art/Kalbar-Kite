@@ -7733,7 +7733,10 @@ class KalaparFavoritesPage extends StatefulWidget {
 }
 class _KalaparFavoritesPageState extends State<KalaparFavoritesPage> {
   @override
-  void initState() { super.initState(); KalaparCartState.loadFavorites(); }
+  void initState() {
+    super.initState();
+    () async { await KalaparCartState.loadFavorites(); if (mounted) setState(() {}); }();
+  }
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Favorit KALAPAR')),
@@ -7775,7 +7778,10 @@ class _KalaparPageState extends State<KalaparPage> {
     if (mounted) setState(() {});
   }
   @override
-  void initState() { super.initState(); KalaparCartState.loadFavorites(); }
+  void initState() {
+    super.initState();
+    () async { await KalaparCartState.loadFavorites(); if (mounted) setState(() {}); }();
+  }
   @override
   void dispose() { _search.dispose(); super.dispose(); }
 
