@@ -8497,7 +8497,7 @@ class KalaparStorePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final name = (store['name'] ?? store['storeName'] ?? 'Toko Kalapar').toString();
     final image = _normalizeImageUrl((store['imageUrl'] ?? store['photoUrl'] ?? '').toString());
-    return BackPage(title: name, child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    return Theme(data: _kalaparTheme(context), child: BackPage(title: name, child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: _db.collection('kalapar_products').where('storeId', isEqualTo: storeId).snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) return const Center(child: Text('Menu belum dapat dimuat.'));
@@ -8532,7 +8532,7 @@ class KalaparStorePage extends StatelessWidget {
               trailing: Text(priceLabel, style: const TextStyle(color: Color(0xFF167447), fontWeight: FontWeight.w900)),
               onTap: () => Navigator.push(context, MaterialPageRoute(
                 builder: (_) => KalaparProductPage(productId: doc.id, product: {...item, 'storeName': name, 'ownerUid': store['ownerUid'] ?? ''}))),
-            ));
+            )));
           }),
         ]);
       },
