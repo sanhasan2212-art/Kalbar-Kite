@@ -7037,7 +7037,6 @@ class _KalaparApplicationPageState extends State<KalaparApplicationPage> {
       }
       final data = <String,dynamic>{
         'ownerUid': user.uid,
-        'email': user.email ?? '',
         'name': _name.text.trim(),
         'phone': _phone.text.trim(),
         'district': _district,
@@ -7046,12 +7045,13 @@ class _KalaparApplicationPageState extends State<KalaparApplicationPage> {
       };
       if (_storeMode) {
         data.addAll({
+          'ownerEmail': user.email ?? '',
           'storeName': _name.text.trim(),
           'address': _address.text.trim(),
           'description': _description.text.trim(),
         });
       } else {
-        data.addAll({'vehicle': _vehicle, 'notes': _notes.text.trim()});
+        data.addAll({'email': user.email ?? '', 'vehicle': _vehicle, 'notes': _notes.text.trim()});
       }
       await _db.collection(collection).add(data);
       if (!mounted) return;
