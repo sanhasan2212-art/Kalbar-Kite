@@ -8662,7 +8662,8 @@ class _KalaparPageState extends State<KalaparPage> {
             );
           },
         )),
-        if (_category == 'Semua') ...[\n        SliverToBoxAdapter(child: Padding(
+        if (_category == 'Semua') ...[
+        SliverToBoxAdapter(child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 22, 18, 12),
           child: Row(children: [
             const Expanded(child: Text('Toko Rekomendasi', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900))),
