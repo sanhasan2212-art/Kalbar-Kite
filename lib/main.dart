@@ -7826,7 +7826,13 @@ class _KalaparPageState extends State<KalaparPage> {
               if (promos.isEmpty) return const SizedBox.shrink();
               final promo = promos.first;
               final image = _normalizeImageUrl((promo['imageUrl'] ?? '').toString());
-              return ClipRRect(borderRadius: BorderRadius.circular(18), child: SizedBox(
+              return InkWell(
+                onTap: () async {
+                  final target = (promo['target'] ?? '').toString().trim();
+                  if (target.startsWith('https://')) await launchUrl(Uri.parse(target), mode: LaunchMode.externalApplication);
+                },
+                borderRadius: BorderRadius.circular(18),
+                child: ClipRRect(borderRadius: BorderRadius.circular(18), child: SizedBox(
                 height: 150, child: Stack(fit: StackFit.expand, children: [
                   if (image.isNotEmpty) CachedNetworkImage(imageUrl: image, fit: BoxFit.cover)
                   else const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF087A46), Color(0xFF0D3F2D)]))),
@@ -7842,10 +7848,14 @@ class _KalaparPageState extends State<KalaparPage> {
                         style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
                       Text((promo['subtitle'] ?? '').toString(), maxLines: 2,
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 8),
+                      Text((promo['buttonText'] ?? 'Pesan Sekarang').toString() + '  →',
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
                     ],
                   )),
                 ]),
-              ));
+              ))),
+              );
             },
           ),
         )),
