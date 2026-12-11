@@ -610,12 +610,33 @@ const DASHBOARD_HTML = String.raw`<!doctype html>
 <style>${NERO_CSS}</style><script>document.documentElement.dataset.theme=localStorage.getItem("kk-admin-theme-v2")||"dark";</script></head><body data-theme="dark"><div id="root"><div class="login-page-container"><div class="login-top-bar"><button id="theme-toggle" class="action-icon-btn action-icon" title="Toggle Theme"><i class="ph ph-moon"></i></button></div><div class="login-card"><div class="login-header"><h2>Kalbar Kite Admin</h2><p>Masuk menggunakan akun admin aplikasi.</p></div><label class="form-group">Email<input id="email" class="form-control" type="email" autocomplete="username"></label><label class="form-group">Password<input id="password" class="form-control" type="password" autocomplete="current-password"></label><button id="loginBtn" class="btn btn-primary" style="width:100%;margin-top:12px;height:44px;font-size:14px;font-weight:700">Masuk</button><p id="loginMsg" class="muted"></p></div></div></div><div id="toast" class="toast"></div>
 <script>
 window.__kkLoginReady=false;
-document.addEventListener("click",function(event){
- const button=event.target.closest("#loginBtn");if(!button||window.__kkLoginReady)return;
- const message=document.getElementById("loginMsg");
- const detail="Komponen login belum berhasil dimuat. Tombol belum dapat menghubungi Firebase. Muat ulang halaman; jika tetap terjadi, laporkan kode KK-LOGIN-INIT.";
- if(message)message.textContent=detail;
- const toast=document.getElementById("toast");if(toast){toast.textContent=detail;toast.style.display="block"}
+document.addEventListener("click",async function(event){
+ const button=event.target.closest("#loginBtn");if(!button||window.__kkLoginReady||window.__kkFallbackBusy)return;
+ event.preventDefault();event.stopImmediatePropagation();window.__kkFallbackBusy=true;
+ const message=document.getElementById("loginMsg"),toast=document.getElementById("toast");
+ const show=(value)=>{if(message)message.textContent=value;if(toast){toast.textContent=value;toast.style.display="block"}};
+ const email=document.getElementById("email")?.value.trim()||"",password=document.getElementById("password")?.value||"";
+ if(!email||!password){show(!email?"Email belum diisi.":"Password belum diisi.");window.__kkFallbackBusy=false;return}
+ button.disabled=true;button.textContent="Memeriksa akun…";show("Modul utama belum siap. Menjalankan pemeriksaan login cadangan…");
+ try{
+  const cfgResponse=await fetch("/api/config",{cache:"no-store"});
+  if(!cfgResponse.ok)throw Error("Konfigurasi Firebase gagal dimuat (HTTP "+cfgResponse.status+").");
+  const cfg=await cfgResponse.json();
+  if(!cfg.apiKey||!cfg.projectId)throw Error("Konfigurasi Firebase tidak lengkap. Periksa binding Worker FIREBASE_PROJECT_ID dan FIREBASE_WEB_API_KEY.");
+  const [appSdk,authSdk]=await Promise.all([
+   import("https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js"),
+   import("https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js")
+  ]);
+  const app=appSdk.getApps().length?appSdk.getApp():appSdk.initializeApp({apiKey:cfg.apiKey,authDomain:cfg.projectId+".firebaseapp.com",projectId:cfg.projectId,storageBucket:cfg.storageBucket,appId:cfg.appId||"1:0:web:kalbarkiteadmin"});
+  const auth=authSdk.getAuth(app);
+  await authSdk.signInWithEmailAndPassword(auth,email,password);
+  show("Login Firebase berhasil. Memuat ulang dashboard…");
+  setTimeout(()=>location.reload(),700);
+ }catch(error){
+  const code=String(error?.code||"");
+  const map={"auth/invalid-credential":"Email atau password salah.","auth/wrong-password":"Password tidak cocok.","auth/user-not-found":"Akun tidak ditemukan.","auth/too-many-requests":"Terlalu banyak percobaan. Tunggu beberapa saat.","auth/network-request-failed":"Koneksi ke Firebase gagal.","auth/operation-not-allowed":"Login email/password belum aktif di Firebase.","auth/unauthorized-domain":"Domain web belum diizinkan di Firebase Authentication.","auth/invalid-api-key":"Firebase API key tidak valid.","auth/user-disabled":"Akun dinonaktifkan."};
+  show((map[code]||("Login cadangan gagal"+(code?" ("+code+")":"")+": "+String(error?.message||error)))+" [KK-LOGIN-FALLBACK]");
+ }finally{button.disabled=false;button.textContent="Masuk";window.__kkFallbackBusy=false}
 },true);
 window.addEventListener("error",function(event){
  if(window.__kkLoginReady)return;
