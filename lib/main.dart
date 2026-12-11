@@ -7954,8 +7954,84 @@ class KalaparProductPage extends StatefulWidget {
   State<KalaparProductPage> createState() => _KalaparProductPageState();
 }
 class _KalaparProductPageState extends State<KalaparProductPage> {
+  final _quickAddress = TextEditingController();
+  final _quickNote = TextEditingController();
+  int _quickQuantity = 1;
+  bool _quickSending = false;
+
   @override
-  void dispose() { super.dispose(); }
+  void dispose() {
+    _quickAddress.dispose();
+    _quickNote.dispose();
+    super.dispose();
+  }
+
+  Future<void> _buyNow({
+    required String name,
+    required int price,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Masuk akun untuk memesan.')),
+      );
+      return;
+    }
+    if (_quickAddress.text.trim().length < 8) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Isi alamat pengantaran lengkap terlebih dahulu.')),
+      );
+      return;
+    }
+    setState(() => _quickSending = true);
+    try {
+      final token = await user.getIdToken();
+      if (token == null || token.isEmpty) {
+        throw Exception('Sesi login tidak valid. Silakan masuk ulang.');
+      }
+      final response = await http.post(
+        Uri.parse('https://kalbarkite.dcxcomunity.my.id/api/kalapar-checkout'),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({
+          'items': [
+            {'productId': widget.productId, 'quantity': _quickQuantity},
+          ],
+          'address': _quickAddress.text.trim(),
+          'courierNote': _quickNote.text.trim(),
+          'paymentMethod': 'cod',
+        }),
+      ).timeout(const Duration(seconds: 25));
+      final result = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode < 200 ||
+          response.statusCode >= 300 ||
+          result['ok'] != true) {
+        throw Exception(
+          (result['error'] ?? result['message'] ?? 'Checkout gagal.').toString(),
+        );
+      }
+      if (!mounted) return;
+      final paid = (result['total'] as num?)?.toInt() ?? price * _quickQuantity;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Pesanan $name berhasil dibuat. Total Rp $paid. Bayar tunai saat diterima.',
+          ),
+        ),
+      );
+      Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal membuat pesanan: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _quickSending = false);
+    }
+  }
   @override
   Widget build(BuildContext context) {
     final p = widget.product;
@@ -8023,7 +8099,25 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
                 return Text('★ ' + avg.toStringAsFixed(1) + ' · ' + rows.length.toString() + ' ulasan', style: const TextStyle(fontWeight: FontWeight.w900));
               }),
             const SizedBox(height: 14),
-            SizedBox(width: double.infinity, child: FilledButton.icon(
+            Row(children: [
+              const Text('Jumlah', style: TextStyle(fontWeight: FontWeight.w900)),
+              const Spacer(),
+              IconButton(
+                onPressed: _quickQuantity > 1
+                    ? () => setState(() => _quickQuantity--)
+                    : null,
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+              Text('$_quickQuantity',
+                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+              IconButton(
+                onPressed: _quickQuantity < 99
+                    ? () => setState(() => _quickQuantity++)
+                    : null,
+                icon: const Icon(Icons.add_circle_outline),
+              ),
+            ]),
+            SizedBox(width: double.infinity, child: OutlinedButton.icon(
               onPressed: () async {
                 final storeId = (p['storeId'] ?? '').toString();
                 final storeSnap = await _db.collection('kalapar_stores').doc(storeId).get();
@@ -8032,7 +8126,115 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
                   'ownerUid':p['ownerUid'] ?? '', 'storeName':storeData['name'] ?? storeData['storeName'] ?? p['storeName'] ?? 'Toko KALAPAR',
                   'name':name,'price':price,'originalPrice':originalPrice,'discountPercent':discountPercent,'imageUrl':image});
                 if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ditambahkan ke keranjang.')));
-              }, icon: const Icon(Icons.add_shopping_cart), label: const Text('Tambah ke Keranjang'))),
+              },
+              icon: const Icon(Icons.add_shopping_cart),
+              label: const Text('Tambah ke Keranjang'),
+            )),
+            const SizedBox(height: 18),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF2F8F4),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFFDCEADF)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Checkout Sekarang',
+                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 10),
+                  const Text('Alamat Pengantaran',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                  TextField(
+                    controller: _quickAddress,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      hintText: 'Masukkan alamat lengkap penerima',
+                      border: OutlineInputBorder(),
+                      filled: true,
+                      fillColor: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text('Catatan untuk Kurir (opsional)',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                  TextField(
+                    controller: _quickNote,
+                    decoration: const InputDecoration(
+                      hintText: 'Contoh: rumah pagar hijau',
+                      border: OutlineInputBorder(),
+                      filled: true,
+                      fillColor: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text('Metode Pembayaran',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 7),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE4F4E9),
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(color: const Color(0xFF167447), width: 1.2),
+                    ),
+                    child: const ListTile(
+                      dense: true,
+                      leading: Icon(Icons.payments_outlined, color: Color(0xFF167447)),
+                      title: Text('COD · Bayar di tempat',
+                        style: TextStyle(fontWeight: FontWeight.w900)),
+                      subtitle: Text('Bayar tunai kepada kurir saat pesanan diterima.'),
+                      trailing: Icon(Icons.check_circle, color: Color(0xFF167447)),
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F2F1),
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(color: const Color(0xFFE0E4E0)),
+                    ),
+                    child: const ListTile(
+                      dense: true,
+                      enabled: false,
+                      leading: Icon(Icons.credit_card_off_outlined),
+                      title: Text('Pembayaran online'),
+                      subtitle: Text('Belum tersedia.'),
+                      trailing: Text('Segera',
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                  const Divider(height: 24),
+                  Row(children: [
+                    const Expanded(child: Text('Total produk',
+                      style: TextStyle(fontWeight: FontWeight.w800))),
+                    Text('Rp ${price * _quickQuantity}',
+                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+                  ]),
+                  const Text('Ongkir dan potongan owner dihitung otomatis saat pesanan dibuat.',
+                    style: TextStyle(fontSize: 11, color: Colors.grey)),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _quickSending
+                          ? null
+                          : () => _buyNow(name: name, price: price),
+                      icon: _quickSending
+                          ? const SizedBox(width: 18, height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.shopping_bag_outlined),
+                      label: Text(_quickSending ? 'Memproses pesanan…' : 'Checkout Sekarang'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                        backgroundColor: const Color(0xFF167447),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: 24),
             const Text('Ulasan pelanggan', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
             StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
