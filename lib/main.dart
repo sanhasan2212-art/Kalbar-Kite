@@ -8334,16 +8334,20 @@ class _KalaparOrderHistoryPageState extends State<KalaparOrderHistoryPage> {
     ));
     if (result == null) { comment.dispose(); return; }
     try {
-      await reviewRef.set({
-        'orderId': orderId, 'productId': productId,
-        'productName': item['name'] ?? 'Menu',
-        'storeId': item['storeId'] ?? '',
-        'ownerUid': item['ownerUid'] ?? '',
-        'userUid': user.uid,
-        'userName': user.displayName ?? user.email?.split('@').first ?? 'Pengguna',
-        'rating': result, 'text': comment.text.trim(),
-        'isHidden': false, 'createdAt': FieldValue.serverTimestamp(),
-      });
+      final token = await user.getIdToken();
+      if (token == null || token.isEmpty) throw Exception('Sesi login tidak valid. Silakan masuk ulang.');
+      final response = await http.post(
+        Uri.parse('https://kalbarkite.dcxcomunity.my.id/api/kalapar-review'),
+        headers: {'Authorization':'Bearer $token','Content-Type':'application/json'},
+        body: jsonEncode({
+          'orderId': orderId, 'productId': productId,
+          'rating': result, 'text': comment.text.trim(),
+        }),
+      ).timeout(const Duration(seconds: 20));
+      final payload = jsonDecode(response.body) as Map<String,dynamic>;
+      if (response.statusCode < 200 || response.statusCode >= 300 || payload['ok'] != true) {
+        throw Exception((payload['error'] ?? payload['message'] ?? 'Gagal mengirim ulasan.').toString());
+      }
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ulasan berhasil dikirim. Terima kasih!')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal mengirim ulasan: $e')));
