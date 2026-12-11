@@ -8579,6 +8579,8 @@ class KalaparCourierDashboardPage extends StatefulWidget {
 class _KalaparCourierDashboardPageState extends State<KalaparCourierDashboardPage> {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _db = FirebaseFirestore.instance;
+  late final FirebaseAuth _auth = FirebaseAuth.instance;
+  late final FirebaseFirestore _db = FirebaseFirestore.instance;
   bool _busy = false;
   String? _error;
 
