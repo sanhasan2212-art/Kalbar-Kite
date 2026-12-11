@@ -8887,6 +8887,10 @@ class _KalaparOrderHistoryPageState extends State<KalaparOrderHistoryPage> {
                         Text('Rp ${order['total'] ?? 0}', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF167447))),
                       ]),
                       const SizedBox(height: 4),
+                      if (!completed && status != 'cancelled') SizedBox(width:double.infinity,child:OutlinedButton.icon(
+                        onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>KalaparOrderTrackingPage(orderId:doc.id))),
+                        icon:const Icon(Icons.route_rounded),label:const Text('Lacak pengantaran'),
+                      )),
                       Text('Pembayaran: ${(order['paymentMethod'] ?? 'cod').toString().toUpperCase()}',
                         style: const TextStyle(fontSize: 11, color: Colors.grey)),
                     ],
