@@ -8179,6 +8179,27 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
                 icon: const Icon(Icons.add_circle_outline),
               ),
             ]),
+            StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
+              stream: _db.collection('kalapar_stores')
+                .doc((p['storeId'] ?? '').toString()).snapshots(),
+              builder: (context, storeStatusSnap) {
+                final isOpen = storeStatusSnap.data?.data()?['isOpen'] == true;
+                if (!isOpen) return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(15),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF1F0),
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(color: const Color(0xFFF2C7C3)),
+                  ),
+                  child: const Row(children: [
+                    Icon(Icons.store_mall_directory_outlined, color: Color(0xFFB42318)),
+                    SizedBox(width: 9),
+                    Expanded(child: Text('TOKO TUTUP · Produk belum bisa dipesan',
+                      style: TextStyle(color: Color(0xFFB42318), fontWeight: FontWeight.w900))),
+                  ]),
+                );
+                return Column(children: [
             SizedBox(width: double.infinity, child: OutlinedButton.icon(
               onPressed: () async {
                 final storeId = (p['storeId'] ?? '').toString();
@@ -8302,6 +8323,8 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
                   ),
                 ],
               ),
+                ]),
+              },
             ),
             const Divider(),
             const Text('Tambah Menu Lainnya', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
