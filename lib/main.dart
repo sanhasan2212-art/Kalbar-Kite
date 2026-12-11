@@ -7578,6 +7578,7 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
   final _note = TextEditingController();
   final _voucher = TextEditingController();
   String? _selectedStoreId;
+  int _voucherDiscountPreview = 0;
   bool _sending = false;
   @override
   void dispose() { _address.dispose(); _note.dispose(); _voucher.dispose(); super.dispose(); }
@@ -7634,7 +7635,8 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
             : 0;
         final shippingFee = (Store.kalaparBaseShippingFee - shippingSubsidy).clamp(0, Store.kalaparBaseShippingFee);
         final freeShipping = eligibleForFreeShipping && shippingFee == 0;
-        final total = subtotal + shippingFee;
+        final voucherDiscount = _voucherDiscountPreview.clamp(0, subtotal);
+        final total = (subtotal - voucherDiscount) + shippingFee;
         return ListView(padding: const EdgeInsets.all(16), children: [
           if (items.isEmpty) const _KalaparEmpty(message: 'Keranjang masih kosong.'),
           if (storeIds.length > 1) ...[
@@ -7648,7 +7650,7 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
               color: activeStoreId == storeId ? const Color(0xFFEAF7EF) : null,
               child: RadioListTile<String>(
                 value: storeId, groupValue: activeStoreId,
-                onChanged: (value) => setState(() => _selectedStoreId = value),
+                onChanged: (value) => setState(() { _selectedStoreId = value; _voucher.clear(); _voucherDiscountPreview = 0; }),
                 title: Text(storeName, style: const TextStyle(fontWeight: FontWeight.w900)),
                 subtitle: Text('${storeItems.length} menu · ${storeItems.fold<int>(0,(sum,x)=>sum+(x['quantity'] as int? ?? 1))} item'),
                 secondary: const Icon(Icons.storefront_rounded, color: Color(0xFF167447)),
@@ -7682,7 +7684,7 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
             const SizedBox(height: 12),
             const Text('Voucher dari owner', style: TextStyle(fontWeight: FontWeight.w900)),
             TextField(controller: _voucher, textCapitalization: TextCapitalization.characters,
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) => setState(() => _voucherDiscountPreview = 0),
               decoration: const InputDecoration(hintText: 'Masukkan kode voucher (opsional)', border: OutlineInputBorder())),
             StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
               stream: _db.collection('kalapar_vouchers').where('isActive', isEqualTo: true).snapshots(),
@@ -7700,14 +7702,24 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
                       dense: true, leading: const Icon(Icons.confirmation_num_outlined, color: Colors.red),
                       title: Text(code, style: const TextStyle(fontWeight: FontWeight.w900)),
                       subtitle: Text('$label · Min. belanja Rp ${v['minimumSpend'] ?? 0}'),
-                      trailing: TextButton(onPressed: () { _voucher.text = code; setState(() {}); },
-                        child: Text(_voucher.text.toUpperCase() == code.toUpperCase() ? 'Dipilih' : 'Pakai')),
+                      trailing: TextButton(onPressed: () {
+                        final minimum = (v['minimumSpend'] as num?)?.toInt() ?? 0;
+                        final value = (v['value'] as num?)?.toInt() ?? 0;
+                        final discount = subtotal < minimum ? 0 : (v['type'] == 'percent'
+                          ? (subtotal * value.clamp(0, 90) / 100).floor()
+                          : value.clamp(0, subtotal));
+                        setState(() { _voucher.text = code; _voucherDiscountPreview = discount; });
+                      }, child: Text(_voucher.text.toUpperCase() == code.toUpperCase() ? 'Dipilih' : 'Pakai')),
                     );
                   }),
                 ]);
               },
             ),
-            const Text('Potongan voucher dihitung dan divalidasi server saat pesanan dibuat.', style: TextStyle(fontSize: 11, color: Colors.grey)),
+            if (voucherDiscount > 0)
+              ListTile(leading: const Icon(Icons.local_offer_outlined, color: Colors.red),
+                title: const Text('Diskon voucher owner'),
+                trailing: Text('−Rp $voucherDiscount', style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w900))),
+            const Text('Voucher tetap divalidasi ulang oleh server saat pesanan dibuat.', style: TextStyle(fontSize: 11, color: Colors.grey)),
             ListTile(
               leading: const Icon(Icons.local_shipping_outlined),
               title: Text(freeShipping ? 'Subsidi ongkir owner aktif' : 'Biaya pengantaran'),
