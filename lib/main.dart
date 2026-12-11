@@ -7258,15 +7258,12 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
   final _description = TextEditingController();
   final _address = TextEditingController();
   final _phone = TextEditingController();
-  final _storeVoucherCode = TextEditingController();
-  final _storeVoucherPercent = TextEditingController(text: '10');
-  final _storeVoucherMinOrder = TextEditingController(text: '25000');
   bool _saving = false;
   String _storeImageUrl = '';
   String get _storeId => 'store_${_auth.currentUser?.uid ?? ''}';
 
   @override
-  void dispose() { _name.dispose(); _description.dispose(); _address.dispose(); _phone.dispose(); _storeVoucherCode.dispose(); _storeVoucherPercent.dispose(); _storeVoucherMinOrder.dispose(); super.dispose(); }
+  void dispose() { _name.dispose(); _description.dispose(); _address.dispose(); _phone.dispose(); super.dispose(); }
 
   Future<void> _pickStorePhoto() async {
     try {
@@ -7395,9 +7392,6 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
         if (_address.text.isEmpty) _address.text = (store['address'] ?? '').toString();
         if (_phone.text.isEmpty) _phone.text = (store['phone'] ?? '').toString();
         if (_storeImageUrl.isEmpty) _storeImageUrl = (store['imageUrl'] ?? store['photoUrl'] ?? '').toString();
-        if (_storeVoucherCode.text.isEmpty) _storeVoucherCode.text = (store['storeVoucherCode'] ?? '').toString();
-        if (_storeVoucherPercent.text == '10' && store['storeVoucherPercent'] != null) _storeVoucherPercent.text = store['storeVoucherPercent'].toString();
-        if (_storeVoucherMinOrder.text == '25000' && store['storeVoucherMinOrder'] != null) _storeVoucherMinOrder.text = store['storeVoucherMinOrder'].toString();
         final storeName = (store['name'] ?? store['storeName'] ?? 'Toko Saya').toString();
         final isOpen = store['isOpen'] == true;
         Widget statCard(IconData icon, String value, String label) => Container(
@@ -7526,10 +7520,6 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
                   SwitchListTile(contentPadding:EdgeInsets.zero,title:Text('Status Toko',style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),
                     subtitle:Text(isOpen?'Toko terlihat buka untuk pembeli':'Toko sedang tidak menerima pesanan',style:GoogleFonts.fredoka(fontSize:11)),
                     value:isOpen,onChanged:(v)=>storeDoc?.reference.update({'isOpen':v,'updatedAt':FieldValue.serverTimestamp()})),
-                  const Divider(height:1),
-                  SwitchListTile(contentPadding:EdgeInsets.zero,title:Text('Gratis Ongkir Toko',style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),
-                    subtitle:Text('Promosi ongkir yang ditanggung toko sendiri.',style:GoogleFonts.fredoka(fontSize:11)),
-                    value:store['freeShippingEnabled']==true,onChanged:(v)=>storeDoc?.reference.set({'freeShippingEnabled':v,'updatedAt':FieldValue.serverTimestamp()},SetOptions(merge:true))),
                 ]),
               ),
               const SizedBox(height:14),
@@ -7575,38 +7565,37 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
                 ]);
               }),
             ListView(padding:const EdgeInsets.all(16),children:[
-              Text('Promosi Toko',style:GoogleFonts.fredoka(fontSize:21,fontWeight:FontWeight.w700)),
+              Text('Promosi & Diskon Produk',style:GoogleFonts.fredoka(fontSize:21,fontWeight:FontWeight.w700)),
               const SizedBox(height:6),
-              Text('Atur promo yang ditanggung toko. Voucher dan subsidi dari owner aplikasi tetap dikelola terpisah.',style:GoogleFonts.fredoka(fontSize:12,color:const Color(0xFF6E6878))),
+              Text('Diskon harga diatur oleh masing-masing toko pada produk. Voucher umum dan subsidi gratis ongkir hanya dapat diatur oleh owner aplikasi.',style:GoogleFonts.fredoka(fontSize:12,color:const Color(0xFF6E6878))),
               const SizedBox(height:14),
-              Card(color:Colors.white,elevation:0,child:Column(children:[
-                SwitchListTile(title:Text('Gratis Ongkir Toko',style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),subtitle:const Text('Biaya ongkir disubsidi oleh toko.'),value:store['freeShippingEnabled']==true,onChanged:(v)=>storeDoc?.reference.set({'freeShippingEnabled':v},SetOptions(merge:true))),
-                const Divider(height:1),
-                SwitchListTile(title:Text('Voucher Toko',style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),subtitle:const Text('Voucher khusus dari pemilik toko.'),value:store['storeVoucherEnabled']==true,onChanged:(v)=>storeDoc?.reference.set({'storeVoucherEnabled':v},SetOptions(merge:true))),
-                const Divider(height:1),
-                SwitchListTile(title:Text('Flash Sale Toko',style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),subtitle:const Text('Tandai produk diskon toko sebagai flash sale.'),value:store['flashSaleEnabled']==true,onChanged:(v)=>storeDoc?.reference.set({'flashSaleEnabled':v},SetOptions(merge:true))),
-              ])),
-              const SizedBox(height:14),
-              Text('Voucher khusus toko',style:GoogleFonts.fredoka(fontSize:17,fontWeight:FontWeight.w700)),
-              const SizedBox(height:8),
-              TextField(controller:_storeVoucherCode,decoration:const InputDecoration(labelText:'Kode voucher toko',hintText:'Contoh: TOKOHEMAT')),
-              const SizedBox(height:8),
-              Row(children:[
-                Expanded(child:TextField(controller:_storeVoucherPercent,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Diskon voucher (%)'))),
-                const SizedBox(width:8),
-                Expanded(child:TextField(controller:_storeVoucherMinOrder,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Minimum belanja (Rp)'))),
-              ]),
-              const SizedBox(height:10),
-              SizedBox(width:double.infinity,child:FilledButton.icon(
-                onPressed:()=>storeDoc?.reference.set({
-                  'storeVoucherCode':_storeVoucherCode.text.trim().toUpperCase(),
-                  'storeVoucherPercent':(int.tryParse(_storeVoucherPercent.text)??0).clamp(0,90),
-                  'storeVoucherMinOrder':int.tryParse(_storeVoucherMinOrder.text)??0,
-                  'updatedAt':FieldValue.serverTimestamp(),
-                },SetOptions(merge:true)),
-                icon:const Icon(Icons.save_outlined),label:const Text('Simpan Voucher Toko'))),
-              const SizedBox(height:14),
-              FilledButton.icon(onPressed:()=>DefaultTabController.of(context).animateTo(1),icon:const Icon(Icons.sell_outlined),label:const Text('Atur diskon produk')),
+              Card(color:Colors.white,elevation:0,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16),side:const BorderSide(color:Color(0xFFEAE6F2))),
+                child:Padding(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  Row(children:[const Icon(Icons.local_offer_rounded,color:Color(0xFF7137C8)),const SizedBox(width:8),Text('Diskon Toko',style:GoogleFonts.fredoka(fontSize:17,fontWeight:FontWeight.w700))]),
+                  const SizedBox(height:6),
+                  const Text('Buka tab Produk, pilih Edit, lalu atur persentase diskon untuk masing-masing menu. Harga normal dan harga setelah diskon akan ditampilkan kepada pembeli.'),
+                  const SizedBox(height:12),
+                  SizedBox(width:double.infinity,child:FilledButton.icon(
+                    onPressed:()=>DefaultTabController.of(context).animateTo(1),
+                    icon:const Icon(Icons.inventory_2_outlined),label:const Text('Kelola Diskon Produk'))),
+                ]))),
+              const SizedBox(height:12),
+              StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+                stream:_db.collection('kalapar_products').where('storeId',isEqualTo:_storeId).snapshots(),
+                builder:(context,productSnap){
+                  final discounted=(productSnap.data?.docs??[]).where((x)=>(x.data()['discountPercent'] as num?)?.toInt().toString()!='0' && ((x.data()['discountPercent'] as num?)?.toInt()??0)>0).toList();
+                  if(discounted.isEmpty)return const Padding(padding:EdgeInsets.all(18),child:Text('Belum ada produk dengan diskon aktif.'));
+                  return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                    Text('Produk sedang diskon',style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),
+                    const SizedBox(height:8),
+                    ...discounted.map((doc){final d=doc.data();return Card(color:Colors.white,elevation:0,child:ListTile(
+                      title:Text((d['name']??'Produk').toString(),style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),
+                      subtitle:Text('Diskon ${d['discountPercent']}% · Rp ${d['price']??0}'),
+                      trailing:const Icon(Icons.chevron_right,color:Color(0xFF7137C8)),
+                      onTap:()=>_editProduct(product:doc),
+                    ));}),
+                  ]);
+                }),
             ]),
             StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
               stream:_db.collection('kalapar_reviews').where('storeId',isEqualTo:_storeId).where('isHidden',isEqualTo:false).snapshots(),
@@ -8429,7 +8418,7 @@ class _KalaparPageState extends State<KalaparPage> {
                             builder:(context,productSnap){
                               final products=productSnap.data?.docs??[];
                               final maxDiscount=products.fold<int>(0,(v,x){final d=(x.data()['discountPercent'] as num?)?.toInt()??0;return d>v?d:v;});
-                              final freeShipping=Store.kalaparFreeShippingEnabled || data['freeShippingEnabled']==true;
+                              final freeShipping=Store.kalaparFreeShippingEnabled;
                               return Wrap(spacing:6,runSpacing:5,children:[
                                 if(freeShipping) Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),
                                   decoration:BoxDecoration(color:const Color(0xFFE8F8EE),borderRadius:BorderRadius.circular(20)),
