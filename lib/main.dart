@@ -8974,6 +8974,12 @@ class _KalaparPageState extends State<KalaparPage> {
           },
         )),
         SliverToBoxAdapter(child: StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+          stream: _db.collection('kalapar_stores').where('isApproved', isEqualTo: true).snapshots(),
+          builder: (context, storeStatusSnap) {
+            if (!storeStatusSnap.hasData) return const SizedBox.shrink();
+            final openStoreIds = storeStatusSnap.data!.docs
+              .where((d) => d.data()['isOpen'] == true).map((d) => d.id).toSet();
+            return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
           stream: _db.collection('kalapar_products').where('isActive', isEqualTo: true).snapshots(),
           builder: (context, snap) {
             final products=(snap.data?.docs??[]).where((doc)=>doc.data()['isPromoted']==true).toList();
@@ -9013,7 +9019,8 @@ class _KalaparPageState extends State<KalaparPage> {
               final name = (p['name'] ?? '').toString().toLowerCase();
               final category = (p['category'] ?? '').toString().toLowerCase();
               final store = (p['storeName'] ?? '').toString().toLowerCase();
-              return (_category == 'Semua' || category == _category.toLowerCase())
+              return openStoreIds.contains((p['storeId'] ?? '').toString())
+                  && (_category == 'Semua' || category == _category.toLowerCase())
                   && (query.isEmpty || name.contains(query) || category.contains(query) || store.contains(query));
             }).toList();
             if (items.isEmpty) return Padding(
@@ -9099,6 +9106,8 @@ class _KalaparPageState extends State<KalaparPage> {
                   },
                 )),
               ]),
+            );
+          },
             );
           },
         )),
