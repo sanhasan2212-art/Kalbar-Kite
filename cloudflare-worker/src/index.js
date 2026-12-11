@@ -221,8 +221,9 @@ if(path==="kalapar-shipping-quote"&&method==="POST"){
   const perKmFee=Math.max(0,Number(config.kalaparShippingPerKm||1500));
   const calculatedFee=Math.max(baseFee,Math.round(baseFee+Math.max(0,distanceKm-1)*perKmFee));
   const eligible=config.kalaparFreeShippingEnabled!==false&&subtotal>=Number(config.kalaparFreeShippingMinSpend||0);
-  const subsidy=eligible?Math.min(calculatedFee,Math.max(0,Number(config.kalaparFreeShippingMaxSubsidy||0))):0;
-  return json({ok:true,distanceKm,baseShippingFee:calculatedFee,shippingPerKm:perKmFee,shippingSubsidy,shippingFee:calculatedFee-subsidy,totalShipping:calculatedFee-subsidy});
+  const shippingSubsidy=eligible?Math.min(calculatedFee,Math.max(0,Number(config.kalaparFreeShippingMaxSubsidy||0))):0;
+  const shippingFee=calculatedFee-shippingSubsidy;
+  return json({ok:true,distanceKm,baseShippingFee:calculatedFee,shippingPerKm:perKmFee,shippingSubsidy,shippingFee,totalShipping:shippingFee});
 }
 if(path==="kalapar-checkout"&&method==="POST"){
   const actor=await verifyUser(request,env,project,access);
