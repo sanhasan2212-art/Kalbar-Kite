@@ -7096,7 +7096,7 @@ class _KalaparApplicationPageState extends State<KalaparApplicationPage> {
         'phone': _phone.text.trim(),
         'district': _district,
         'status': 'pending',
-        'createdAt': FieldValue.serverTimestamp(),
+        'createdAt': DateTime.now().toUtc().toIso8601String(),
       };
       if (_storeMode) {
         data.addAll({
