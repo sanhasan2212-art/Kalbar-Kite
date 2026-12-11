@@ -7127,13 +7127,7 @@ class _KalaparApplicationPageState extends State<KalaparApplicationPage> {
     setState(() => _saving = true);
     try {
       final collection = _storeMode ? 'kalapar_store_applications' : 'courier_applications';
-      final pending = await _db.collection(collection)
-          .where('ownerUid', isEqualTo: user.uid)
-          .where('status', isEqualTo: 'pending').limit(1).get();
-      if (pending.docs.isNotEmpty) {
-        throw Exception('Pengajuanmu masih menunggu pemeriksaan admin.');
-      }
-      final data = <String,dynamic>{
+final data = <String,dynamic>{
         'ownerUid': user.uid,
         'name': _name.text.trim(),
         'phone': _phone.text.trim(),
