@@ -7516,6 +7516,7 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
   final _address = TextEditingController();
   final _note = TextEditingController();
   final _voucher = TextEditingController();
+  String? _selectedStoreId;
   bool _sending = false;
   @override
   void dispose() { _address.dispose(); _note.dispose(); _voucher.dispose(); super.dispose(); }
@@ -7561,7 +7562,10 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
     appBar: AppBar(title: const Text('Keranjang')),
     body: ValueListenableBuilder<List<Map<String,dynamic>>>(valueListenable: KalaparCartState.items,
       builder: (context, items, _) {
-        final subtotal = items.fold<int>(0, (sum,x) => sum + ((x['price'] as num?)?.toInt() ?? 0) * (x['quantity'] as int? ?? 1));
+        final storeIds = items.map((x) => (x['storeId'] ?? '').toString()).toSet().toList();
+        final activeStoreId = storeIds.contains(_selectedStoreId) ? _selectedStoreId! : (storeIds.isEmpty ? '' : storeIds.first);
+        final activeItems = items.where((x) => (x['storeId'] ?? '').toString() == activeStoreId).toList();
+        final subtotal = activeItems.fold<int>(0, (sum,x) => sum + ((x['price'] as num?)?.toInt() ?? 0) * (x['quantity'] as int? ?? 1));
         final freeShipping = Store.kalaparFreeShippingEnabled && subtotal >= Store.kalaparFreeShippingMinSpend;
         final shippingFee = freeShipping
             ? (Store.kalaparBaseShippingFee - Store.kalaparFreeShippingMaxSubsidy).clamp(0, Store.kalaparBaseShippingFee)
@@ -7569,14 +7573,44 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
         final total = subtotal + shippingFee;
         return ListView(padding: const EdgeInsets.all(16), children: [
           if (items.isEmpty) const _KalaparEmpty(message: 'Keranjang masih kosong.'),
-          ...items.map((x) => Card(child: ListTile(title: Text(x['name'].toString()),
-            subtitle: Text('Rp ' + x['price'].toString()),
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              IconButton(onPressed: () => KalaparCartState.quantity(x['productId'].toString(), -1), icon: const Icon(Icons.remove)),
-              Text(x['quantity'].toString()),
-              IconButton(onPressed: () => KalaparCartState.quantity(x['productId'].toString(), 1), icon: const Icon(Icons.add)),
-            ])))),
-          if (items.isNotEmpty) ...[
+          if (storeIds.length > 1) ...[
+            const Text('Pilih toko untuk checkout', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+            const SizedBox(height: 8),
+          ],
+          ...storeIds.map((storeId) {
+            final storeItems = items.where((x) => (x['storeId'] ?? '').toString() == storeId).toList();
+            final storeName = (storeItems.first['storeName'] ?? 'Toko KALAPAR').toString();
+            return Card(
+              color: activeStoreId == storeId ? const Color(0xFFEAF7EF) : null,
+              child: RadioListTile<String>(
+                value: storeId, groupValue: activeStoreId,
+                onChanged: (value) => setState(() => _selectedStoreId = value),
+                title: Text(storeName, style: const TextStyle(fontWeight: FontWeight.w900)),
+                subtitle: Text('${storeItems.length} menu · ${storeItems.fold<int>(0,(sum,x)=>sum+(x['quantity'] as int? ?? 1))} item'),
+                secondary: const Icon(Icons.storefront_rounded, color: Color(0xFF167447)),
+              ),
+            );
+          }),
+          ...activeItems.map((x) {
+            final image = _normalizeImageUrl((x['imageUrl'] ?? '').toString());
+            final discount = (x['discountPercent'] as num?)?.toInt() ?? 0;
+            return Card(child: ListTile(
+              leading: ClipRRect(borderRadius: BorderRadius.circular(10), child: SizedBox(width: 62, height: 62,
+                child: image.isEmpty ? Container(color: const Color(0xFFE4F1E8), child: const Icon(Icons.fastfood, color: Color(0xFF167447)))
+                  : CachedNetworkImage(imageUrl: image, fit: BoxFit.cover))),
+              title: Text(x['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w900)),
+              subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Rp ' + x['price'].toString(), style: const TextStyle(color: Color(0xFF167447), fontWeight: FontWeight.w900)),
+                if (discount > 0) Text('Diskon toko $discount%', style: const TextStyle(color: Colors.red, fontSize: 11)),
+              ]),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(onPressed: () => KalaparCartState.quantity(x['productId'].toString(), -1), icon: const Icon(Icons.remove)),
+                Text(x['quantity'].toString()),
+                IconButton(onPressed: () => KalaparCartState.quantity(x['productId'].toString(), 1), icon: const Icon(Icons.add)),
+              ]),
+            ));
+          }),
+          if (activeItems.isNotEmpty) ...[
             const SizedBox(height: 16), const Text('Alamat Pengantaran', style: TextStyle(fontWeight: FontWeight.w900)),
             TextField(controller: _address, maxLines: 2, decoration: const InputDecoration(hintText: 'Alamat lengkap', border: OutlineInputBorder())),
             const SizedBox(height: 12), const Text('Catatan untuk Kurir'),
@@ -7595,7 +7629,7 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
             Text('Subtotal: Rp ' + subtotal.toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
             Text('Total Pembayaran: Rp ' + total.toString(), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
             SizedBox(width: double.infinity, child: FilledButton(
-              onPressed: _sending ? null : () => _checkout(items),
+              onPressed: _sending ? null : () => _checkout(activeItems),
               child: Text(_sending ? 'Memproses…' : 'Buat Pesanan · Rp ' + total.toString()))),
           ],
         ]);
