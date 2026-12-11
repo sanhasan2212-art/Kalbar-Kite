@@ -8760,6 +8760,42 @@ class _KalaparOrderTrackingPageState extends State<KalaparOrderTrackingPage> {
   }
 }
 
+
+class KalaparCourierReviewPage extends StatefulWidget {
+  final String orderId;
+  const KalaparCourierReviewPage({super.key,required this.orderId});
+  @override
+  State<KalaparCourierReviewPage> createState()=>_KalaparCourierReviewPageState();
+}
+class _KalaparCourierReviewPageState extends State<KalaparCourierReviewPage> {
+  int _rating=5; final _text=TextEditingController(); bool _busy=false;
+  @override void dispose(){_text.dispose();super.dispose();}
+  Future<void> _submit() async {
+    final user=_auth.currentUser;if(user==null)return;
+    setState(()=>_busy=true);
+    try {
+      final token=await user.getIdToken();
+      final response=await http.post(Uri.parse('https://kalbarkite.dcxcomunity.my.id/api/kalapar-courier-review'),
+        headers:{'Authorization':'Bearer $token','Content-Type':'application/json'},
+        body:jsonEncode({'orderId':widget.orderId,'rating':_rating,'text':_text.text.trim()})).timeout(const Duration(seconds:20));
+      final data=jsonDecode(response.body) as Map<String,dynamic>;
+      if(response.statusCode<200||response.statusCode>=300||data['ok']!=true)throw Exception(data['error']??'Ulasan gagal dikirim.');
+      if(mounted){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Ulasan kurir berhasil dikirim.')));Navigator.pop(context,true);}
+    } catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Gagal: $e')));}
+    finally{if(mounted)setState(()=>_busy=false);}
+  }
+  @override Widget build(BuildContext context)=>Theme(data:_kalaparTheme(context),child:Scaffold(
+    appBar:AppBar(title:const Text('Ulas Kurir')),
+    body:ListView(padding:const EdgeInsets.all(20),children:[
+      const Text('Bagaimana pengalaman pengantaranmu?',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+      const SizedBox(height:14),
+      Row(mainAxisAlignment:MainAxisAlignment.center,children:List.generate(5,(i)=>IconButton(onPressed:()=>setState(()=>_rating=i+1),icon:Icon(i<_rating?Icons.star_rounded:Icons.star_outline_rounded,color:const Color(0xFFE0A400),size:34)))),
+      TextField(controller:_text,maxLines:4,maxLength:500,decoration:const InputDecoration(hintText:'Ceritakan pengalaman dengan kurir (opsional)',border:OutlineInputBorder())),
+      const SizedBox(height:14),FilledButton(onPressed:_busy?null:_submit,child:Text(_busy?'Mengirim…':'Kirim ulasan kurir')),
+    ]),
+  ));
+}
+
 class KalaparOrderHistoryPage extends StatefulWidget {
   const KalaparOrderHistoryPage({super.key});
   @override
