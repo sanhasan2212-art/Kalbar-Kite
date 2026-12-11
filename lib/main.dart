@@ -7403,10 +7403,10 @@ ThemeData _kalaparTheme(BuildContext context) {
   const green = Color(0xFF087A46);
   final base = Theme.of(context);
   final fredoka = GoogleFonts.fredoka().fontFamily;
-  final textTheme = base.textTheme.apply(fontFamily: fredoka, bodyColor: ink, displayColor: ink);
+  final textTheme = GoogleFonts.fredokaTextTheme(base.textTheme).apply(fontFamily: fredoka, bodyColor: ink, displayColor: ink);
   return base.copyWith(
     brightness: Brightness.light,
-    scaffoldBackgroundColor: const Color(0xFFF7F8F6),
+    scaffoldBackgroundColor: Colors.white,
     colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.light, surface: Colors.white),
     textTheme: textTheme,
     appBarTheme: AppBarTheme(
@@ -7945,7 +7945,7 @@ class _KalaparPageState extends State<KalaparPage> {
             decoration: InputDecoration(
               hintText: 'Cari makanan atau nama toko...',
               prefixIcon: const Icon(Icons.search_rounded),
-              filled: true, fillColor: Theme.of(context).colorScheme.surface,
+              filled: true, fillColor: Colors.white,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: Color(0xFFE5E9E5))),
               enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: Color(0xFFE5E9E5))),
             ),
@@ -8025,50 +8025,13 @@ class _KalaparPageState extends State<KalaparPage> {
             ]));
           },
         )),
-        SliverToBoxAdapter(child: StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-          stream:_db.collection('kalapar_products').where('isActive',isEqualTo:true).snapshots(),
-          builder:(context,snap){
-            if(!snap.hasData||snap.data!.docs.isEmpty)return const SizedBox.shrink();
-            final products=snap.data!.docs.where((x){
-              final p=x.data();final q=_search.text.trim().toLowerCase();
-              final categoryMatches=_category=='Semua'||(p['category']??'').toString().toLowerCase().contains(_category.toLowerCase());
-              return categoryMatches&&(q.isEmpty||(p['name']??'').toString().toLowerCase().contains(q)||(p['category']??'').toString().toLowerCase().contains(q));
-            }).toList();
-            if(products.isEmpty)return const SizedBox.shrink();
-            return Padding(padding:const EdgeInsets.only(top:18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              const Padding(padding:EdgeInsets.fromLTRB(18,0,18,10),child:Text('Menu Rekomendasi',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900))),
-              SizedBox(height:194,child:ListView.separated(
-                padding:const EdgeInsets.symmetric(horizontal:16),scrollDirection:Axis.horizontal,itemCount:products.length,
-                separatorBuilder:(_,__)=>const SizedBox(width:10),
-                itemBuilder:(context,i){
-                  final doc=products[i],p=doc.data();final image=_normalizeImageUrl((p['imageUrl']??'').toString());
-                  final raw=(p['price'] as num?)?.toInt()??0;final discount=((p['discountPercent'] as num?)?.toInt()??0).clamp(0,90);final price=(raw*(100-discount)/100).round();
-                  return SizedBox(width:170,child:Card(clipBehavior:Clip.antiAlias,elevation:0,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18),side:const BorderSide(color:Color(0xFFE7EBE7))),
-                    child:InkWell(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>KalaparProductPage(productId:doc.id,product:p))),
-                      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                        Expanded(child:Stack(fit:StackFit.expand,children:[
-                          image.isEmpty?Container(color:const Color(0xFFE4F1E8),child:const Center(child:Icon(Icons.fastfood,color:_green,size:40))):CachedNetworkImage(imageUrl:image,fit:BoxFit.cover,width:double.infinity),
-                          Positioned(top:5,right:5,child:Material(color:Colors.white.withValues(alpha:.96),shape:const CircleBorder(),child:IconButton(visualDensity:VisualDensity.compact,padding:const EdgeInsets.all(6),constraints:const BoxConstraints(),onPressed:()=>_toggleFavorite(doc.id),icon:Icon(KalaparCartState.favorites.contains(doc.id)?Icons.favorite:Icons.favorite_border,color:KalaparCartState.favorites.contains(doc.id)?Colors.red:Colors.black87,size:19)))),
-                        ])),
-                        Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                          Text((p['name']??'Menu').toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w900,fontSize:15)),
-                          StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:_db.collection('kalapar_reviews').where('productId',isEqualTo:doc.id).where('isHidden',isEqualTo:false).snapshots(),builder:(context,rs){final rows=rs.data?.docs??[];final avg=rows.isEmpty?0.0:rows.map((x)=>(x.data()['rating'] as num?)?.toDouble()??0).reduce((a,b)=>a+b)/rows.length;return Text(rows.isEmpty?'Belum ada ulasan':'★ '+avg.toStringAsFixed(1)+' ('+rows.length.toString()+')',style:const TextStyle(color:Color(0xFF9A6A00),fontSize:11,fontWeight:FontWeight.w800));}),
-                          Text('Rp $price',style:const TextStyle(color:_green,fontWeight:FontWeight.w900,fontSize:15)),
-                          if(discount>0)Text('Rp $raw · Diskon $discount%',style:const TextStyle(color:Colors.red,fontSize:10,fontWeight:FontWeight.w800)),
-                        ])),
-                      ]),
-                    )));
-                },
-              )),
-            ]));
-          },
-        )),
         SliverToBoxAdapter(child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 20, 18, 10),
+          padding: const EdgeInsets.fromLTRB(18, 22, 18, 12),
           child: Row(children: [
-            const Expanded(child: Text('Tempat makan pilihan', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900))),
-            Text('Kalimantan Barat', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700,
-              color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            const Expanded(child: Text('Toko Rekomendasi', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900))),
+            const Text('Kalimantan Barat', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF737373))),
+            const SizedBox(width: 3),
+            const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Color(0xFF737373)),
           ]),
         )),
         StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -8087,7 +8050,7 @@ class _KalaparPageState extends State<KalaparPage> {
                   && (_category == 'Semua' || (d['category'] ?? '').toString().toLowerCase().contains(_category.toLowerCase()));
             }).toList();
             if (stores.isEmpty) return SliverToBoxAdapter(child: _KalaparEmpty(
-              message: query.isEmpty ? 'Toko mitra yang sudah disetujui akan muncul di sini.' : 'Tidak ada toko yang cocok dengan pencarianmu.'));
+              message: query.isEmpty ? 'Belum ada toko mitra yang aktif.' : 'Tidak ada toko yang cocok dengan pencarianmu.'));
             return SliverPadding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 26),
               sliver: SliverList(delegate: SliverChildBuilderDelegate((context, index) {
@@ -8096,49 +8059,74 @@ class _KalaparPageState extends State<KalaparPage> {
                 final name = (data['name'] ?? data['storeName'] ?? 'Toko Kalapar').toString();
                 final district = (data['district'] ?? 'Kalimantan Barat').toString();
                 final open = data['isOpen'] == true;
+                final favoriteKey = 'store:${doc.id}';
+                final isFavorite = KalaparCartState.favorites.contains(favoriteKey);
                 return Card(
-                  margin: const EdgeInsets.only(bottom: 13), elevation: 0,
-                  color: Theme.of(context).colorScheme.surface,
+                  color: Colors.white, surfaceTintColor: Colors.white, elevation: 0,
+                  margin: const EdgeInsets.only(bottom: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18),
-                    side: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: .65))),
+                    side: const BorderSide(color: Color(0xFFECEFEC))),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () => Navigator.push(context, MaterialPageRoute(
                       builder: (_) => KalaparStorePage(storeId: doc.id, store: data))),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      SizedBox(height: 142, width: double.infinity,
-                        child: image.isEmpty
-                          ? Container(color: const Color(0xFFE4F1E8), child: const Icon(Icons.restaurant_rounded, color: _green, size: 48))
-                          : CachedNetworkImage(imageUrl: image, fit: BoxFit.cover,
-                              errorWidget: (_, __, ___) => Container(color: const Color(0xFFE4F1E8), child: const Icon(Icons.restaurant_rounded, color: _green, size: 48)))),
-                      Padding(padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    child: Padding(padding: const EdgeInsets.all(10), child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center, children: [
+                        ClipRRect(borderRadius: BorderRadius.circular(13), child: SizedBox(
+                          width: 112, height: 112,
+                          child: image.isEmpty
+                            ? Container(color: const Color(0xFFE4F5EA), child: const Icon(Icons.restaurant_rounded, color: _green, size: 42))
+                            : CachedNetworkImage(imageUrl: image, fit: BoxFit.cover,
+                                errorWidget: (_, __, ___) => Container(color: const Color(0xFFE4F5EA), child: const Icon(Icons.restaurant_rounded, color: _green, size: 42))))),
+                        const SizedBox(width: 12),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                           Row(children: [
                             Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900))),
-                            Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                              decoration: BoxDecoration(color: open ? const Color(0xFFE4F5EA) : const Color(0xFFFFF0E7),
-                                borderRadius: BorderRadius.circular(30)),
-                              child: Text(open ? 'BUKA' : 'TUTUP', style: TextStyle(fontSize: 9,
-                                fontWeight: FontWeight.w900, color: open ? _green : const Color(0xFFB65A24)))),
+                              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Color(0xFF171717)))),
+                            IconButton(
+                              visualDensity: VisualDensity.compact, padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                              onPressed: () async { await KalaparCartState.toggleFavorite(favoriteKey); if (context.mounted) setState(() {}); },
+                              icon: Icon(isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                color: isFavorite ? Colors.red : const Color(0xFF171717), size: 23)),
                           ]),
-                          const SizedBox(height: 5),
-                          Text((data['description'] ?? 'Kuliner lokal Kalimantan Barat').toString(),
-                            maxLines: 2, overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12, height: 1.4, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                           StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-                            stream:_db.collection('kalapar_reviews').where('storeId',isEqualTo:doc.id).where('isHidden',isEqualTo:false).snapshots(),
-                            builder:(context,reviewSnap){final rows=reviewSnap.data?.docs??[];final avg=rows.isEmpty?0.0:rows.map((x)=>(x.data()['rating'] as num?)?.toDouble()??0).reduce((a,b)=>a+b)/rows.length;return Padding(padding:const EdgeInsets.only(top:5),child:Text(rows.isEmpty?'Belum ada rating':'★ '+avg.toStringAsFixed(1)+' · '+rows.length.toString()+' ulasan',style:const TextStyle(color:Color(0xFF9A6A00),fontSize:11,fontWeight:FontWeight.w800)));}),
+                            stream: _db.collection('kalapar_reviews').where('storeId',isEqualTo:doc.id).where('isHidden',isEqualTo:false).snapshots(),
+                            builder:(context,reviewSnap){
+                              final rows=reviewSnap.data?.docs??[];
+                              final avg=rows.isEmpty?0.0:rows.map((x)=>(x.data()['rating'] as num?)?.toDouble()??0).reduce((a,b)=>a+b)/rows.length;
+                              return Text(rows.isEmpty?'Belum ada ulasan':'★ ${avg.toStringAsFixed(1)} (${rows.length})',
+                                style: const TextStyle(color: Color(0xFF9A6A00),fontSize:12,fontWeight:FontWeight.w800));
+                            }),
+                          const SizedBox(height: 3),
+                          Text((data['deliveryTime'] ?? '').toString().trim().isEmpty
+                              ? district : '${data['deliveryTime']} · $district',
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11.5, color: Color(0xFF555555), fontWeight: FontWeight.w600)),
                           const SizedBox(height: 7),
-                          Row(children: [
-                            const Icon(Icons.location_on_outlined, size: 15, color: _green),
-                            const SizedBox(width: 4),
-                            Expanded(child: Text(district, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
-                            const Text('Lihat menu  ›', style: TextStyle(color: _green, fontSize: 11, fontWeight: FontWeight.w900)),
-                          ]),
-                        ]),
-                      ),
-                    ]),
+                          StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+                            stream: _db.collection('kalapar_products').where('storeId',isEqualTo:doc.id).where('isActive',isEqualTo:true).snapshots(),
+                            builder:(context,productSnap){
+                              final products=productSnap.data?.docs??[];
+                              final maxDiscount=products.fold<int>(0,(v,x){final d=(x.data()['discountPercent'] as num?)?.toInt()??0;return d>v?d:v;});
+                              final freeShipping=Store.kalaparFreeShippingEnabled || data['freeShippingEnabled']==true;
+                              return Wrap(spacing:6,runSpacing:5,children:[
+                                if(freeShipping) Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),
+                                  decoration:BoxDecoration(color:const Color(0xFFE8F8EE),borderRadius:BorderRadius.circular(20)),
+                                  child:const Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.delivery_dining_rounded,color:Color(0xFF167447),size:14),SizedBox(width:4),Text('Gratis Ongkir',style:TextStyle(color:Color(0xFF12613B),fontSize:10,fontWeight:FontWeight.w900))])),
+                                if(maxDiscount>0) Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),
+                                  decoration:BoxDecoration(color:const Color(0xFFFFEEEE),borderRadius:BorderRadius.circular(20)),
+                                  child:Row(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.confirmation_num_outlined,color:Color(0xFFB42318),size:13),const SizedBox(width:4),Text('Diskon $maxDiscount%',style:const TextStyle(color:Color(0xFF9B1C1C),fontSize:10,fontWeight:FontWeight.w900))])),
+                                Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),
+                                  decoration:BoxDecoration(color:open?const Color(0xFFE8F8EE):const Color(0xFFFFF2E8),borderRadius:BorderRadius.circular(20)),
+                                  child:Text(open?'Buka':'Tutup',style:TextStyle(color:open?const Color(0xFF12613B):const Color(0xFF9A4B18),fontSize:10,fontWeight:FontWeight.w900))),
+                              ]);
+                            }),
+                          const SizedBox(height:5),
+                          const Text('Lihat menu  ›',style:TextStyle(color:_green,fontSize:11,fontWeight:FontWeight.w900)),
+                        ])),
+                      ],
+                    )),
                   ),
                 );
               }, childCount: stores.length)),
