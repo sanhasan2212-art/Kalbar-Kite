@@ -7228,10 +7228,20 @@ class _KalaparApplicationPageState extends State<KalaparApplicationPage> {
               onChanged:(v)=>setState(()=>_district=v??_district)),
             const SizedBox(height:12),
             if(isStore)...[
-              OutlinedButton.icon(
-                onPressed: _locating ? null : _fillAddressFromLocation,
-                icon: _locating ? const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.my_location),
-                label: Text(_locating ? 'Mendeteksi lokasi…' : 'Gunakan lokasi perangkat'),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _locating ? null : _fillAddressFromLocation,
+                  icon: _locating ? const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.my_location),
+                  label: Text(_locating ? 'Mendeteksi lokasi…' : 'Gunakan lokasi perangkat'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                    alignment: Alignment.center,
+                    side: const BorderSide(color: Color(0xFF167447)),
+                    foregroundColor: const Color(0xFF167447),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                ),
               ),
               TextFormField(controller:_address,maxLines:3,decoration:InputDecoration(
                 labelText:'Alamat lengkap toko (jalan, nomor, RT/RW, kelurahan)',prefixIcon:const Icon(Icons.place_outlined),
@@ -7270,10 +7280,20 @@ class _KalaparApplicationPageState extends State<KalaparApplicationPage> {
                 border:OutlineInputBorder(borderRadius:BorderRadius.circular(14))),
                 validator:(v)=>(v==null||v.trim().length<4)?'Nomor polisi kendaraan wajib diisi.':null),
               const SizedBox(height:12),
-              OutlinedButton.icon(
-                onPressed: _locating ? null : _fillAddressFromLocation,
-                icon: _locating ? const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.my_location),
-                label: Text(_locating ? 'Mendeteksi lokasi…' : 'Gunakan lokasi perangkat'),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _locating ? null : _fillAddressFromLocation,
+                  icon: _locating ? const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.my_location),
+                  label: Text(_locating ? 'Mendeteksi lokasi…' : 'Gunakan lokasi perangkat'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                    alignment: Alignment.center,
+                    side: const BorderSide(color: Color(0xFF167447)),
+                    foregroundColor: const Color(0xFF167447),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                ),
               ),
               TextFormField(controller:_address,maxLines:3,decoration:InputDecoration(
                 labelText:'Alamat domisili kurir (jalan, nomor, RT/RW, kelurahan)',prefixIcon:const Icon(Icons.home_outlined),
@@ -7934,28 +7954,8 @@ class KalaparProductPage extends StatefulWidget {
   State<KalaparProductPage> createState() => _KalaparProductPageState();
 }
 class _KalaparProductPageState extends State<KalaparProductPage> {
-  final _review = TextEditingController();
-  int _rating = 5;
-  bool _sending = false;
   @override
-  void dispose() { _review.dispose(); super.dispose(); }
-  Future<void> _submitReview() async {
-    final user = _auth.currentUser;
-    if (user == null) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Masuk akun untuk memberi ulasan.'))); return; }
-    setState(() => _sending = true);
-    try {
-      await _db.collection('kalapar_reviews').add({
-        'productId': widget.productId, 'productName': widget.product['name'] ?? 'Menu',
-        'storeId': widget.product['storeId'] ?? '', 'ownerUid': widget.product['ownerUid'] ?? '',
-        'userUid': user.uid, 'userName': user.displayName ?? user.email?.split('@').first ?? 'Pengguna',
-        'rating': _rating, 'text': _review.text.trim(), 'isHidden': false,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-      _review.clear();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ulasan terkirim.')));
-    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal mengirim ulasan: $e'))); }
-    finally { if (mounted) setState(() => _sending = false); }
-  }
+  void dispose() { super.dispose(); }
   @override
   Widget build(BuildContext context) {
     final p = widget.product;
@@ -8082,14 +8082,6 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
                   });
               },
             )),
-            const Divider(),
-            const Text('Beri rating', style: TextStyle(fontWeight: FontWeight.w900)),
-            Row(children: List.generate(5, (i) => IconButton(
-              onPressed: () => setState(() => _rating = i + 1),
-              icon: Icon(i < _rating ? Icons.star : Icons.star_border, color: Colors.amber)))),
-            TextField(controller: _review, maxLines: 3, decoration: const InputDecoration(hintText: 'Tulis ulasan (opsional)', border: OutlineInputBorder())),
-            const SizedBox(height: 10),
-            FilledButton(onPressed: _sending ? null : _submitReview, child: Text(_sending ? 'Mengirim…' : 'Kirim ulasan')),
           ]))),
       ]),
     ));
