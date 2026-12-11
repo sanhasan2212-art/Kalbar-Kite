@@ -7902,7 +7902,12 @@ class _KalaparPageState extends State<KalaparPage> {
               itemCount: promos.length, separatorBuilder: (_,__) => const SizedBox(width: 10),
               itemBuilder: (context,i) {
                 final promo=promos[i]; final image=_normalizeImageUrl((promo['imageUrl']??'').toString());
-                return Container(width: 285, decoration: BoxDecoration(color: const Color(0xFFE5F5EA), borderRadius: BorderRadius.circular(16)),
+                return GestureDetector(
+                  onTap: () async {
+                    final target = (promo['target'] ?? '').toString().trim();
+                    if (target.startsWith('https://')) await launchUrl(Uri.parse(target), mode: LaunchMode.externalApplication);
+                  },
+                  child: Container(width: 285, decoration: BoxDecoration(color: const Color(0xFFE5F5EA), borderRadius: BorderRadius.circular(16)),
                   clipBehavior: Clip.antiAlias, child: Stack(fit: StackFit.expand, children: [
                     if(image.isNotEmpty) CachedNetworkImage(imageUrl:image,fit:BoxFit.cover),
                     Container(padding: const EdgeInsets.all(14), alignment: Alignment.centerLeft,
@@ -7911,8 +7916,11 @@ class _KalaparPageState extends State<KalaparPage> {
                         const Text('IKLAN',style:TextStyle(color:Color(0xFF167447),fontWeight:FontWeight.w900,fontSize:10)),
                         Text((promo['title']??'Promo').toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
                         Text((promo['subtitle']??'').toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11)),
+                        const SizedBox(height: 5),
+                        Text((promo['buttonText']??'Lihat promo').toString()+'  →',style:const TextStyle(color:Color(0xFF167447),fontSize:11,fontWeight:FontWeight.w900)),
                       ]))),
-                  ]));
+                  ]))),
+                );
               },
             );
           },
