@@ -8377,7 +8377,36 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
   final _note = TextEditingController();
   final _voucher = TextEditingController();
   double _distanceKm = 0;
+  double? _deliveryLatitude, _deliveryLongitude;
+  bool _locatingAddress = false;
   bool _quoteLoading = false;
+
+  Future<void> _fillCartAddressFromLocation() async {
+    if (_locatingAddress) return;
+    setState(() => _locatingAddress = true);
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) throw Exception('Izin lokasi belum diberikan.');
+      if (!await Geolocator.isLocationServiceEnabled()) throw Exception('Aktifkan GPS perangkat terlebih dahulu.');
+      final position = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.bestForNavigation, timeLimit: Duration(seconds: 25)));
+      final marks = await placemarkFromCoordinates(position.latitude, position.longitude);
+      final place = marks.isNotEmpty ? marks.first : null;
+      final parts = <String>[
+        if ((place?.street ?? '').trim().isNotEmpty) place!.street!.trim(),
+        if ((place?.subThoroughfare ?? '').trim().isNotEmpty) 'No. ${place!.subThoroughfare!.trim()}',
+        if ((place?.subLocality ?? '').trim().isNotEmpty) place!.subLocality!.trim(),
+        if ((place?.locality ?? '').trim().isNotEmpty) place!.locality!.trim(),
+        if ((place?.subAdministrativeArea ?? '').trim().isNotEmpty) place!.subAdministrativeArea!.trim(),
+        if ((place?.administrativeArea ?? '').trim().isNotEmpty) place!.administrativeArea!.trim(),
+        if ((place?.postalCode ?? '').trim().isNotEmpty) place!.postalCode!.trim(),
+      ];
+      _deliveryLatitude = position.latitude; _deliveryLongitude = position.longitude;
+      if (parts.isNotEmpty) _address.text = parts.join(', ');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Titik GPS ${position.latitude.toStringAsFixed(6)}, ${position.longitude.toStringAsFixed(6)} tersimpan. Pastikan RT/RW dan patokan benar.')));
+    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal mengambil lokasi: $e'))); }
+    finally { if (mounted) setState(() => _locatingAddress = false); }
+  }
   String? _selectedStoreId;
   int _voucherDiscountPreview = 0;
   bool _sending = false;
@@ -8411,7 +8440,10 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
         headers: {'Authorization':'Bearer $token','Content-Type':'application/json'},
         body: jsonEncode({
           'items': items.map((x) => {'productId':x['productId'],'quantity':x['quantity']}).toList(),
-          'address':_address.text.trim(),'courierNote':_note.text.trim(),
+          'address':_address.text.trim(),
+          if (_deliveryLatitude != null && _deliveryLongitude != null) 'latitude':_deliveryLatitude,
+          if (_deliveryLatitude != null && _deliveryLongitude != null) 'longitude':_deliveryLongitude,
+          'courierNote':_note.text.trim(),
           'voucherCode':_voucher.text.trim().toUpperCase(),
           'distanceKm':_distanceKm,
           'paymentMethod':'cod',
@@ -8489,7 +8521,15 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
           }),
           if (activeItems.isNotEmpty) ...[
             const SizedBox(height: 16), const Text('Alamat Pengantaran', style: TextStyle(fontWeight: FontWeight.w900)),
-            TextField(controller: _address, maxLines: 2, decoration: const InputDecoration(hintText: 'Alamat lengkap', border: OutlineInputBorder())),
+            SizedBox(width: double.infinity, child: OutlinedButton.icon(
+              onPressed: _locatingAddress ? null : _fillCartAddressFromLocation,
+              icon: _locatingAddress ? const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.my_location_rounded),
+              label: Text(_locatingAddress ? 'Mendeteksi lokasi...' : 'Gunakan lokasi GPS saya'),
+            )),
+            TextField(controller: _address, onChanged: (_) { _deliveryLatitude = null; _deliveryLongitude = null; },
+              maxLines: 2, decoration: const InputDecoration(hintText: 'Alamat lengkap, RT/RW, patokan rumah', border: OutlineInputBorder())),
+            if (_deliveryLatitude != null && _deliveryLongitude != null)
+              Text('Koordinat GPS: ${_deliveryLatitude!.toStringAsFixed(6)}, ${_deliveryLongitude!.toStringAsFixed(6)}', style: const TextStyle(fontSize: 11, color: Color(0xFF167447))),
             const SizedBox(height: 12), const Text('Catatan untuk Kurir'),
             TextField(controller: _note, decoration: const InputDecoration(hintText: 'Opsional', border: OutlineInputBorder())),
             const SizedBox(height: 12),
@@ -9089,11 +9129,6 @@ class _KalaparPageState extends State<KalaparPage> {
               tooltip: 'Notifikasi',
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BroadcastNotificationsPage())),
               icon: const Icon(Icons.notifications_none_rounded),
-            ),
-            IconButton(
-              tooltip: 'Dashboard Kurir',
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const KalaparCourierDashboardPage())),
-              icon: const Icon(Icons.delivery_dining_rounded),
             ),
             IconButton(
               tooltip: 'Riwayat Pesanan',
@@ -12816,7 +12851,9 @@ class _ProfilePageState extends State<ProfilePage> {
                       merchantStatus == 'pending' ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const KalaparApplicationPage(initialStoreMode: true))),
                       showDivider: true),
                   if (courierStatus == 'active')
-                    _profileTile(Icons.delivery_dining_rounded, 'Akun Kurir Aktif', 'Pendaftaran kurir telah disetujui', null, showDivider: false)
+                    _profileTile(Icons.delivery_dining_rounded, 'Dashboard Kurir', 'Kelola pesanan, status, dan penghasilan kurir',
+                      () => Navigator.push(context, MaterialPageRoute(builder: (_) => const KalaparCourierDashboardPage())),
+                      showDivider: false)
                   else
                     _profileTile(Icons.delivery_dining_rounded,
                       courierStatus == 'pending' ? 'Pendaftaran Kurir Diproses' : 'Daftar Menjadi Kurir',
