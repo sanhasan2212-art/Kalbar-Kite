@@ -8403,6 +8403,9 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
     setState(() => _sending = true);
     try {
       final quote=await _fetchShippingQuote(items.first['storeId'].toString(),subtotal);
+      final token=await user.getIdToken();
+      if(token==null||token.isEmpty) throw Exception('Sesi login tidak valid. Silakan masuk ulang.');
+      final estimatedTotal=subtotal+((quote['shippingFee'] as num?)?.toInt() ?? (quote['totalShipping'] as num?)?.toInt() ?? 0);
       final response = await http.post(
         Uri.parse('https://kalbarkite.dcxcomunity.my.id/api/kalapar-checkout'),
         headers: {'Authorization':'Bearer $token','Content-Type':'application/json'},
@@ -8420,7 +8423,7 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
       }
       KalaparCartState.items.value = [];
       if (mounted) {
-        final paid = (result['total'] as num?)?.toInt() ?? total;
+        final paid = (result['total'] as num?)?.toInt() ?? estimatedTotal;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Pesanan dibuat. Total Rp '+paid.toString()+'. Bayar tunai saat diterima.')));
         Navigator.pop(context);
       }
