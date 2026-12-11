@@ -274,7 +274,7 @@ if(path==="kalapar-checkout"&&method==="POST"){
     customerUid:actor.uid,ownerUid,storeId:productRows[0].product.storeId,
     storeName:String(store.name||store.storeName||"Toko KALAPAR"),items:orderItems,
     subtotal,voucherCode:voucherCode||"",voucherDiscount,shippingFee,shippingSubsidy:subsidy,total,
-    address,courierNote,latitude,longitude,distanceKm,baseShippingFee:calculatedFee,paymentMethod,status:"pending",createdAt:new Date().toISOString()
+    address,courierNote,latitude,longitude,distanceKm,baseShippingFee:baseFee,paymentMethod,status:"pending",createdAt:new Date().toISOString()
   });
   for(const x of productRows)await writeDoc(project,access,"kalapar_products",x.id,{...x.product,stock:Number(x.product.stock||0)-x.quantity,updatedAt:new Date().toISOString()});
   if(voucher&&voucherRow){await writeDoc(project,access,"kalapar_vouchers",voucherRow.id,{...voucher,usedCount:Number(voucher.usedCount||0)+1});}
@@ -303,7 +303,8 @@ if(path==="kalapar-review"&&method==="POST"){
   });
   return json({ok:true,reviewId},201);
 }
-const actor=await verifyAdmin(request,env,project,access);
+const publicApplicationCreate=method==="POST"&&/^collection\/(?:courier_applications|kalapar_store_applications)$/.test(path);
+const actor=publicApplicationCreate?await verifyUser(request,env,project,access):await verifyAdmin(request,env,project,access);
 if(path==="me"&&method==="GET")return json({uid:actor.uid,email:actor.email,profile:actor.profile,isOwner:actor.uid===String(env.KALBAR_OWNER_UID||"")});
 if(path==="send-notification"&&method==="POST"){
   const body=await request.json(),title=String(body.title||"").trim(),messageBody=String(body.body||"").trim(),imageUrl=String(body.imageUrl||"").trim();
