@@ -8321,7 +8321,9 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
                       ),
                     ),
                   ),
+                  ],
                 ),
+              ),
                 ]);
               },
             ),
@@ -9025,15 +9027,22 @@ class _KalaparPageState extends State<KalaparPage> {
             ]));
           },
         )),
-        SliverToBoxAdapter(child: StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-          stream: _db.collection('kalapar_stores').where('isApproved', isEqualTo: true).snapshots(),
-          builder: (context, storeStatusSnap) {
-            if (!storeStatusSnap.hasData) return const SizedBox.shrink();
-            final openStoreIds = storeStatusSnap.data!.docs
-              .where((d) => d.data()['isOpen'] == true).map((d) => d.id).toSet();
-            return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-          stream: _db.collection('kalapar_products').where('isActive', isEqualTo: true).snapshots(),
-          builder: (context, snap) {
+        SliverToBoxAdapter(
+          child: StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+            stream: _db.collection('kalapar_stores')
+                .where('isApproved', isEqualTo: true).snapshots(),
+            builder: (context, storeStatusSnap) {
+              if (!storeStatusSnap.hasData) {
+                return const SizedBox.shrink();
+              }
+              final openStoreIds = storeStatusSnap.data!.docs
+                  .where((d) => d.data()['isOpen'] == true)
+                  .map((d) => d.id)
+                  .toSet();
+              return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+                stream: _db.collection('kalapar_products')
+                    .where('isActive', isEqualTo: true).snapshots(),
+                builder: (context, snap) {
             if (snap.connectionState == ConnectionState.waiting && !snap.hasData) return const SizedBox.shrink();
             final query = _search.text.trim().toLowerCase();
             final items = (snap.data?.docs ?? []).where((doc) {
@@ -9129,10 +9138,12 @@ class _KalaparPageState extends State<KalaparPage> {
                 )),
               ]),
             );
-          },
-            ),
-          },
-        )),
+
+                },
+              );
+            },
+          ),
+        ),
         if (_category == 'Semua') ...[
         SliverToBoxAdapter(child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 22, 18, 12),
