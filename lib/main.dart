@@ -7145,10 +7145,24 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
   final _address = TextEditingController();
   final _phone = TextEditingController();
   bool _saving = false;
+  String _storeImageUrl = '';
   String get _storeId => 'store_${_auth.currentUser?.uid ?? ''}';
 
   @override
   void dispose() { _name.dispose(); _description.dispose(); _address.dispose(); _phone.dispose(); super.dispose(); }
+
+  Future<void> _pickStorePhoto() async {
+    try {
+      final file = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 78, maxWidth: 1400, maxHeight: 1000);
+      if (file == null) return;
+      if (mounted) setState(() => _saving = true);
+      final url = await Store.uploadImage(file.path, 'kalapar/stores');
+      if (mounted) setState(() => _storeImageUrl = url);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Foto toko berhasil diunggah.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Foto toko gagal diunggah: $e')));
+    } finally { if (mounted) setState(() => _saving = false); }
+  }
 
   Future<void> _saveStore(Map<String,dynamic> existing) async {
     final user = _auth.currentUser;
@@ -7162,6 +7176,7 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
         'description': _description.text.trim(),
         'address': _address.text.trim(),
         'phone': _phone.text.trim(),
+        'imageUrl': _storeImageUrl.isNotEmpty ? _storeImageUrl : (existing['imageUrl'] ?? ''),
         'district': existing['district'] ?? '',
         'isApproved': true,
         'isOpen': existing['isOpen'] == true,
@@ -7248,125 +7263,239 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Atur Toko', style: TextStyle(fontWeight: FontWeight.w900))),
-    body: StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
+  Widget build(BuildContext context) => DefaultTabController(
+    length: 6,
+    child: StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
       stream: _db.collection('kalapar_stores').doc(_storeId).snapshots(),
       builder: (context, storeSnapshot) {
-        final store = storeSnapshot.data?.data() ?? <String,dynamic>{};
-        if (storeSnapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-        _name.text = _name.text.isEmpty ? (store['name'] ?? store['storeName'] ?? '').toString() : _name.text;
-        _description.text = _description.text.isEmpty ? (store['description'] ?? '').toString() : _description.text;
-        _address.text = _address.text.isEmpty ? (store['address'] ?? '').toString() : _address.text;
-        _phone.text = _phone.text.isEmpty ? (store['phone'] ?? '').toString() : _phone.text;
-        return ListView(padding: const EdgeInsets.all(16), children: [
-          const Text('Profil toko', style: TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
-          const SizedBox(height:12),
-          TextField(controller:_name,decoration:const InputDecoration(labelText:'Nama toko')),
-          TextField(controller:_description,decoration:const InputDecoration(labelText:'Deskripsi')),
-          TextField(controller:_address,decoration:const InputDecoration(labelText:'Alamat')),
-          TextField(controller:_phone,decoration:const InputDecoration(labelText:'Nomor WhatsApp')),
-          const SizedBox(height:12),
-          FilledButton(onPressed:_saving?null:()=>_saveStore(store),child:const Text('Simpan profil toko')),
-          const SizedBox(height:22),
-          Row(children:[const Expanded(child:Text('Produk toko',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900))),
-            IconButton(onPressed:()=>_editProduct(),icon:const Icon(Icons.add_circle_rounded))]),
-          StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-            stream:_db.collection('kalapar_products').where('storeId',isEqualTo:_storeId).snapshots(),
-            builder:(context,productsSnapshot){
-              if(productsSnapshot.hasError)return const Text('Produk belum dapat dimuat.');
-              if(!productsSnapshot.hasData)return const Center(child:CircularProgressIndicator());
-              final docs=productsSnapshot.data!.docs;
-              if(docs.isEmpty)return const Padding(padding:EdgeInsets.all(20),child:Text('Belum ada produk. Tambahkan produk pertamamu.'));
-              return Column(children:docs.map((doc){
-                final data=doc.data();
-                return Card(child:ListTile(
-                  title:Text((data['name']??'Produk').toString()),
-                  subtitle:Text('Rp ${data['price']??0} · Stok ${data['stock']??0}'),
-                  trailing:PopupMenuButton<String>(onSelected:(value)async{
-                    if(value=='edit')await _editProduct(product:doc);
-                    if(value=='delete')await doc.reference.delete();
-                    if(value=='toggle')await doc.reference.update({'isActive':data['isActive']!=true});
-                  },itemBuilder:(_)=>const [
-                    PopupMenuItem(value:'edit',child:Text('Edit')),
-                    PopupMenuItem(value:'toggle',child:Text('Aktif / nonaktif')),
-                    PopupMenuItem(value:'delete',child:Text('Hapus')),
-                  ]),
-                ));
-              }).toList());
-            }),
-          const SizedBox(height: 24),
-          const Text('Pesanan masuk', style: TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
-          StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-            stream:_db.collection('kalapar_orders').where('storeId',isEqualTo:_storeId).where('ownerUid',isEqualTo:_auth.currentUser?.uid).snapshots(),
-            builder:(context,orderSnapshot){
-              if(!orderSnapshot.hasData)return const Padding(padding:EdgeInsets.all(12),child:LinearProgressIndicator());
-              final orders=orderSnapshot.data!.docs;
-              if(orders.isEmpty)return const Padding(padding:EdgeInsets.all(12),child:Text('Belum ada pesanan masuk.'));
-              return Column(children:orders.map((doc){
-                final order=doc.data(); final status=(order['status']??'pending').toString();
-                return Card(child:ListTile(
-                  title:Text('Pesanan · Rp ${order['total']??order['subtotal']??0}',style:const TextStyle(fontWeight:FontWeight.w900)),
-                  subtitle:Text('${order['address']??''}\nStatus: $status'),
-                  isThreeLine:true,
-                  trailing:PopupMenuButton<String>(onSelected:(value)=>doc.reference.update({'status':value,'updatedAt':FieldValue.serverTimestamp()}),
-                    itemBuilder:(_)=>const [
-                      PopupMenuItem(value:'accepted',child:Text('Terima pesanan')),
-                      PopupMenuItem(value:'preparing',child:Text('Sedang disiapkan')),
-                      PopupMenuItem(value:'ready_for_pickup',child:Text('Siap diambil kurir')),
-                      PopupMenuItem(value:'completed',child:Text('Selesai')),
-                    ]),
-                ));
-              }).toList());
-            }),
-          const SizedBox(height:24),
-          const Text('Ulasan & balasan pelanggan',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
-          StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-            stream:_db.collection('kalapar_reviews').where('storeId',isEqualTo:_storeId).where('isHidden',isEqualTo:false).snapshots(),
-            builder:(context,reviewSnapshot){
-              if(!reviewSnapshot.hasData)return const Padding(padding:EdgeInsets.all(12),child:LinearProgressIndicator());
-              final reviews=reviewSnapshot.data!.docs;
-              if(reviews.isEmpty)return const Padding(padding:EdgeInsets.all(12),child:Text('Belum ada ulasan.'));
-              return Column(children:reviews.map((review){
-                final data=review.data();
-                return Card(child:ListTile(
-                  title:Text('${data['productName']??'Menu'} · ★ ${data['rating']??0}'),
-                  subtitle:Text('${data['text']??''}\nBalasan: ${data['merchantReply']??'Belum dibalas'}'),
-                  isThreeLine:true,
-                  trailing:IconButton(icon:const Icon(Icons.reply_rounded),onPressed:()=>_replyToReview(review)),
-                ));
-              }).toList());
-            }),
-          const SizedBox(height:24),
-          const Text('Komplain pelanggan',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
-          StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-            stream:_db.collection('kalapar_complaints').where('ownerUid',isEqualTo:_auth.currentUser?.uid).snapshots(),
-            builder:(context,complaintSnapshot){
-              if(!complaintSnapshot.hasData)return const Padding(padding:EdgeInsets.all(12),child:LinearProgressIndicator());
-              final complaints=complaintSnapshot.data!.docs;
-              if(complaints.isEmpty)return const Padding(padding:EdgeInsets.all(12),child:Text('Belum ada komplain.'));
-              return Column(children:complaints.map((doc){
-                final item=doc.data();
-                return Card(child:ListTile(
-                  title:Text((item['subject']??'Komplain').toString()),
-                  subtitle:Text((item['message']??'').toString()),
-                  trailing:IconButton(icon:const Icon(Icons.reply_rounded),onPressed:() async {
-                    final reply=TextEditingController();
-                    final value=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
-                      title:const Text('Balas komplain'),
-                      content:TextField(controller:reply,maxLines:4,decoration:const InputDecoration(hintText:'Tulis tanggapan toko')),
-                      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Batal')),FilledButton(onPressed:()=>Navigator.pop(ctx,reply.text.trim()),child:const Text('Kirim'))],
-                    ));
-                    if(value!=null&&value.isNotEmpty)await doc.reference.update({'merchantReply':value,'merchantReplyAt':FieldValue.serverTimestamp(),'status':'replied'});
-                    reply.dispose();
-                  }),
-                ));
-              }).toList());
-            }),
-        ]);
+        final storeDoc = storeSnapshot.data;
+        final store = storeDoc?.data() ?? <String,dynamic>{};
+        if (storeSnapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(backgroundColor: Color(0xFFF7F5FC), body: Center(child: CircularProgressIndicator()));
+        }
+        if (_name.text.isEmpty) _name.text = (store['name'] ?? store['storeName'] ?? '').toString();
+        if (_description.text.isEmpty) _description.text = (store['description'] ?? '').toString();
+        if (_address.text.isEmpty) _address.text = (store['address'] ?? '').toString();
+        if (_phone.text.isEmpty) _phone.text = (store['phone'] ?? '').toString();
+        if (_storeImageUrl.isEmpty) _storeImageUrl = (store['imageUrl'] ?? store['photoUrl'] ?? '').toString();
+        final storeName = (store['name'] ?? store['storeName'] ?? 'Toko Saya').toString();
+        final isOpen = store['isOpen'] == true;
+        Widget statCard(IconData icon, String value, String label) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFEAE6F2))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, color: const Color(0xFF7137C8), size: 22),
+            const SizedBox(height: 8),
+            Text(value, style: GoogleFonts.fredoka(fontSize: 20, fontWeight: FontWeight.w700, color: const Color(0xFF17131D))),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.fredoka(fontSize: 11, fontWeight: FontWeight.w500, color: const Color(0xFF696273))),
+          ]),
+        );
+        Widget menuTile(IconData icon, String title, String subtitle, int tab, BuildContext tabContext) => InkWell(
+          borderRadius: BorderRadius.circular(15),
+          onTap: () => DefaultTabController.of(tabContext).animateTo(tab),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15),
+              border: Border.all(color: const Color(0xFFE5E0EF))),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(icon, color: const Color(0xFF7137C8), size: 28),
+              const SizedBox(height: 8),
+              Text(title, textAlign: TextAlign.center, style: GoogleFonts.fredoka(fontWeight: FontWeight.w700, fontSize: 14, color: const Color(0xFF21182D))),
+              const SizedBox(height: 3),
+              Text(subtitle, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.fredoka(fontSize: 10.5, color: const Color(0xFF746C7D))),
+            ]),
+          ),
+        );
+        return Scaffold(
+          backgroundColor: const Color(0xFFF7F5FC),
+          appBar: AppBar(
+            backgroundColor: Colors.white, foregroundColor: const Color(0xFF20152E),
+            title: Row(children: [
+              const Icon(Icons.storefront_rounded, color: Color(0xFF7137C8), size: 28),
+              const SizedBox(width: 9),
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Seller Center', style: GoogleFonts.fredoka(fontSize: 21, fontWeight: FontWeight.w700)),
+                Text('Pusat Pengelolaan Toko', style: GoogleFonts.fredoka(fontSize: 11, color: const Color(0xFF716A7A))),
+              ]),
+            ]),
+            actions: [
+              IconButton(onPressed: _pickStorePhoto, tooltip: 'Ubah foto toko', icon: const Icon(Icons.photo_camera_outlined)),
+            ],
+            bottom: PreferredSize(preferredSize: const Size.fromHeight(48), child: Material(
+              color: Colors.white,
+              child: TabBar(isScrollable: true, tabAlignment: TabAlignment.start,
+                labelColor: const Color(0xFF7137C8), unselectedLabelColor: const Color(0xFF77717F),
+                indicatorColor: const Color(0xFF7137C8), labelStyle: GoogleFonts.fredoka(fontWeight: FontWeight.w700),
+                tabs: const [
+                  Tab(icon: Icon(Icons.dashboard_rounded,size:18),text:'Beranda'),
+                  Tab(icon: Icon(Icons.inventory_2_outlined,size:18),text:'Produk'),
+                  Tab(icon: Icon(Icons.receipt_long_outlined,size:18),text:'Pesanan'),
+                  Tab(icon: Icon(Icons.local_offer_outlined,size:18),text:'Promosi'),
+                  Tab(icon: Icon(Icons.star_outline_rounded,size:18),text:'Ulasan'),
+                  Tab(icon: Icon(Icons.store_mall_directory_outlined,size:18),text:'Profil Toko'),
+                ],
+              ),
+            )),
+          ),
+          body: TabBarView(children: [
+            Builder(builder: (tabContext) => ListView(padding: const EdgeInsets.all(14), children: [
+              Container(
+                padding: const EdgeInsets.all(17),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFF7B3FD0), Color(0xFFB58AEF)]),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(children: [
+                  CircleAvatar(radius: 35, backgroundColor: Colors.white,
+                    backgroundImage: _storeImageUrl.isNotEmpty ? NetworkImage(_storeImageUrl) : null,
+                    child: _storeImageUrl.isEmpty ? const Icon(Icons.storefront_rounded,color:Color(0xFF7137C8),size:34) : null),
+                  const SizedBox(width: 13),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(storeName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.fredoka(fontSize: 20,fontWeight:FontWeight.w700,color:Colors.white)),
+                    const SizedBox(height: 4),
+                    StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+                      stream:_db.collection('kalapar_reviews').where('storeId',isEqualTo:_storeId).where('isHidden',isEqualTo:false).snapshots(),
+                      builder:(context,snap){final rows=snap.data?.docs??[];final avg=rows.isEmpty?0.0:rows.map((x)=>(x.data()['rating'] as num?)?.toDouble()??0).reduce((a,b)=>a+b)/rows.length;return Text(rows.isEmpty?'Belum ada ulasan':'★ ${avg.toStringAsFixed(1)} · ${rows.length} ulasan',style:GoogleFonts.fredoka(color:Colors.white,fontWeight:FontWeight.w600));}),
+                    const SizedBox(height: 7),
+                    Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),
+                      decoration:BoxDecoration(color:Colors.white.withValues(alpha:.2),borderRadius:BorderRadius.circular(20)),
+                      child:Text(isOpen?'● Toko Buka':'● Toko Tutup',style:GoogleFonts.fredoka(color:Colors.white,fontWeight:FontWeight.w700,fontSize:11))),
+                  ])),
+                  IconButton(onPressed:_pickStorePhoto,icon:const Icon(Icons.edit_outlined,color:Colors.white)),
+                ]),
+              ),
+              const SizedBox(height: 12),
+              Row(children:[
+                Expanded(child:statCard(Icons.inventory_2_outlined,'…','Produk')),
+                const SizedBox(width:8),
+                Expanded(child:statCard(Icons.receipt_long_outlined,'…','Pesanan')),
+                const SizedBox(width:8),
+                Expanded(child:statCard(Icons.star_rounded,'…','Ulasan')),
+                const SizedBox(width:8),
+                Expanded(child:statCard(Icons.payments_outlined,'…','Penjualan')),
+              ]),
+              const SizedBox(height: 18),
+              Text('Menu Kelola Toko',style:GoogleFonts.fredoka(fontSize:19,fontWeight:FontWeight.w700,color:const Color(0xFF20152E))),
+              const SizedBox(height:10),
+              GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:4,
+                crossAxisSpacing:8,mainAxisSpacing:8,childAspectRatio:.86,children:[
+                  menuTile(Icons.inventory_2_outlined,'Produk','Kelola, tambah, edit',1,tabContext),
+                  menuTile(Icons.sell_outlined,'Promosi','Diskon & voucher',3,tabContext),
+                  menuTile(Icons.shopping_cart_outlined,'Pesanan','Pesanan pembeli',2,tabContext),
+                  menuTile(Icons.local_shipping_outlined,'Pengiriman','Pengaturan kirim',3,tabContext),
+                  menuTile(Icons.star_outline_rounded,'Ulasan','Lihat & balas',4,tabContext),
+                  menuTile(Icons.storefront_outlined,'Profil Toko','Nama, foto, alamat',5,tabContext),
+                  menuTile(Icons.bar_chart_rounded,'Statistik','Performa toko',0,tabContext),
+                  menuTile(Icons.settings_outlined,'Pengaturan','Operasional toko',5,tabContext),
+                ]),
+              const SizedBox(height:16),
+              Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFE8E3EF))),
+                child:Column(children:[
+                  SwitchListTile(contentPadding:EdgeInsets.zero,title:Text('Status Toko',style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),
+                    subtitle:Text(isOpen?'Toko terlihat buka untuk pembeli':'Toko sedang tidak menerima pesanan',style:GoogleFonts.fredoka(fontSize:11)),
+                    value:isOpen,onChanged:(v)=>storeDoc?.reference.update({'isOpen':v,'updatedAt':FieldValue.serverTimestamp()})),
+                  const Divider(height:1),
+                  SwitchListTile(contentPadding:EdgeInsets.zero,title:Text('Gratis Ongkir Toko',style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),
+                    subtitle:Text('Promosi ongkir yang ditanggung toko sendiri.',style:GoogleFonts.fredoka(fontSize:11)),
+                    value:store['freeShippingEnabled']==true,onChanged:(v)=>storeDoc?.reference.set({'freeShippingEnabled':v,'updatedAt':FieldValue.serverTimestamp()},SetOptions(merge:true))),
+                ]),
+              ),
+              const SizedBox(height:14),
+              Row(children:[
+                Expanded(child:OutlinedButton.icon(onPressed:()=>DefaultTabController.of(tabContext).animateTo(1),icon:const Icon(Icons.add),label:const Text('Tambah Produk'))),
+                const SizedBox(width:8),
+                Expanded(child:FilledButton.icon(onPressed:()=>DefaultTabController.of(tabContext).animateTo(2),icon:const Icon(Icons.receipt_long),label:const Text('Lihat Pesanan'))),
+              ]),
+            ])),
+            StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+              stream:_db.collection('kalapar_products').where('storeId',isEqualTo:_storeId).snapshots(),
+              builder:(context,snap){
+                if(snap.hasError)return const Center(child:Text('Produk belum dapat dimuat.'));
+                if(!snap.hasData)return const Center(child:CircularProgressIndicator());
+                final docs=snap.data!.docs;
+                return ListView(padding:const EdgeInsets.all(14),children:[
+                  Row(children:[Expanded(child:Text('Kelola Produk',style:GoogleFonts.fredoka(fontSize:21,fontWeight:FontWeight.w700))),FilledButton.icon(onPressed:()=>_editProduct(),icon:const Icon(Icons.add),label:const Text('Tambah Produk'))]),
+                  const SizedBox(height:12),
+                  Wrap(spacing:8,children:[Chip(label:Text('Semua (${docs.length})')),Chip(label:Text('Aktif (${docs.where((d)=>d.data()['isActive']==true).length})')),Chip(label:Text('Nonaktif (${docs.where((d)=>d.data()['isActive']!=true).length})'))]),
+                  if(docs.isEmpty)const Padding(padding:EdgeInsets.all(30),child:Text('Belum ada produk. Tambahkan produk pertamamu.',textAlign:TextAlign.center)),
+                  ...docs.map((doc){final d=doc.data();final photo=_normalizeImageUrl((d['imageUrl']??'').toString());return Card(color:Colors.white,elevation:0,margin:const EdgeInsets.only(bottom:9),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15),side:const BorderSide(color:Color(0xFFEAE6F2))),child:ListTile(
+                    leading:ClipRRect(borderRadius:BorderRadius.circular(10),child:SizedBox(width:58,height:58,child:photo.isEmpty?const ColoredBox(color:Color(0xFFF0EAF8),child:Icon(Icons.fastfood,color:Color(0xFF7137C8))):CachedNetworkImage(imageUrl:photo,fit:BoxFit.cover))),
+                    title:Text((d['name']??'Produk').toString(),style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),
+                    subtitle:Text('Rp ${d['price']??0} · Stok ${d['stock']??0} · Diskon ${d['discountPercent']??0}%\n${d['isActive']==true?'Aktif':'Nonaktif'}',style:GoogleFonts.fredoka(fontSize:11)),
+                    isThreeLine:true,trailing:PopupMenuButton<String>(onSelected:(v)async{if(v=='edit')await _editProduct(product:doc);if(v=='delete')await doc.reference.delete();if(v=='toggle')await doc.reference.update({'isActive':d['isActive']!=true});},itemBuilder:(_)=>const[PopupMenuItem(value:'edit',child:Text('Edit')),PopupMenuItem(value:'toggle',child:Text('Aktif / nonaktif')),PopupMenuItem(value:'delete',child:Text('Hapus'))]),
+                  ));}),
+                ]);
+              }),
+            StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+              stream:_db.collection('kalapar_orders').where('storeId',isEqualTo:_storeId).where('ownerUid',isEqualTo:_auth.currentUser?.uid).snapshots(),
+              builder:(context,snap){
+                if(snap.hasError)return const Center(child:Text('Pesanan belum dapat dimuat.'));
+                if(!snap.hasData)return const Center(child:CircularProgressIndicator());
+                final docs=snap.data!.docs;
+                return ListView(padding:const EdgeInsets.all(14),children:[
+                  Text('Pesanan Masuk',style:GoogleFonts.fredoka(fontSize:21,fontWeight:FontWeight.w700)),
+                  if(docs.isEmpty)const Padding(padding:EdgeInsets.all(28),child:Text('Belum ada pesanan masuk.',textAlign:TextAlign.center)),
+                  ...docs.map((doc){final d=doc.data();final status=(d['status']??'pending').toString();return Card(color:Colors.white,elevation:0,margin:const EdgeInsets.only(top:9),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15),side:const BorderSide(color:Color(0xFFEAE6F2))),child:ListTile(
+                    title:Text('Pesanan · Rp ${d['total']??d['subtotal']??0}',style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),
+                    subtitle:Text('${d['address']??''}\nStatus: $status',style:GoogleFonts.fredoka(fontSize:11)),
+                    isThreeLine:true,trailing:PopupMenuButton<String>(onSelected:(v)=>doc.reference.update({'status':v,'updatedAt':FieldValue.serverTimestamp()}),itemBuilder:(_)=>const[PopupMenuItem(value:'accepted',child:Text('Terima')),PopupMenuItem(value:'preparing',child:Text('Siapkan')),PopupMenuItem(value:'ready_for_pickup',child:Text('Siap diambil')),PopupMenuItem(value:'completed',child:Text('Selesai'))]),
+                  ));}),
+                ]);
+              }),
+            ListView(padding:const EdgeInsets.all(16),children:[
+              Text('Promosi Toko',style:GoogleFonts.fredoka(fontSize:21,fontWeight:FontWeight.w700)),
+              const SizedBox(height:6),
+              Text('Atur promo yang ditanggung toko. Voucher dan subsidi dari owner aplikasi tetap dikelola terpisah.',style:GoogleFonts.fredoka(fontSize:12,color:const Color(0xFF6E6878))),
+              const SizedBox(height:14),
+              Card(color:Colors.white,elevation:0,child:Column(children:[
+                SwitchListTile(title:Text('Gratis Ongkir Toko',style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),subtitle:const Text('Biaya ongkir disubsidi oleh toko.'),value:store['freeShippingEnabled']==true,onChanged:(v)=>storeDoc?.reference.set({'freeShippingEnabled':v},SetOptions(merge:true))),
+                const Divider(height:1),
+                SwitchListTile(title:Text('Voucher Toko',style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),subtitle:const Text('Voucher khusus dari pemilik toko.'),value:store['storeVoucherEnabled']==true,onChanged:(v)=>storeDoc?.reference.set({'storeVoucherEnabled':v},SetOptions(merge:true))),
+                const Divider(height:1),
+                SwitchListTile(title:Text('Flash Sale Toko',style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),subtitle:const Text('Tandai produk diskon toko sebagai flash sale.'),value:store['flashSaleEnabled']==true,onChanged:(v)=>storeDoc?.reference.set({'flashSaleEnabled':v},SetOptions(merge:true))),
+              ])),
+              const SizedBox(height:14),
+              FilledButton.icon(onPressed:()=>DefaultTabController.of(context).animateTo(1),icon:const Icon(Icons.sell_outlined),label:const Text('Atur diskon di produk')),
+            ]),
+            StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+              stream:_db.collection('kalapar_reviews').where('storeId',isEqualTo:_storeId).where('isHidden',isEqualTo:false).snapshots(),
+              builder:(context,snap){
+                if(snap.hasError)return const Center(child:Text('Ulasan belum dapat dimuat.'));
+                if(!snap.hasData)return const Center(child:CircularProgressIndicator());
+                final docs=snap.data!.docs;
+                final avg=docs.isEmpty?0.0:docs.map((x)=>(x.data()['rating'] as num?)?.toDouble()??0).reduce((a,b)=>a+b)/docs.length;
+                return ListView(padding:const EdgeInsets.all(14),children:[
+                  Text('Ulasan Pembeli',style:GoogleFonts.fredoka(fontSize:21,fontWeight:FontWeight.w700)),
+                  Card(color:Colors.white,elevation:0,child:Padding(padding:const EdgeInsets.all(15),child:Row(children:[const Icon(Icons.star_rounded,color:Colors.amber,size:34),const SizedBox(width:10),Text(avg.toStringAsFixed(1),style:GoogleFonts.fredoka(fontSize:26,fontWeight:FontWeight.w700)),Text('  ${docs.length} ulasan',style:GoogleFonts.fredoka())]))),
+                  if(docs.isEmpty)const Padding(padding:EdgeInsets.all(25),child:Text('Belum ada ulasan.',textAlign:TextAlign.center)),
+                  ...docs.map((doc){final d=doc.data();return Card(color:Colors.white,elevation:0,margin:const EdgeInsets.only(top:9),child:ListTile(
+                    title:Text('${d['userName']??'Pelanggan'} · ★ ${d['rating']??0}',style:GoogleFonts.fredoka(fontWeight:FontWeight.w700)),
+                    subtitle:Text('${d['productName']??'Menu'}\n${d['text']??''}\nBalasan: ${d['merchantReply']??'Belum dibalas'}',style:GoogleFonts.fredoka(fontSize:11)),
+                    isThreeLine:true,trailing:IconButton(onPressed:()=>_replyToReview(doc),icon:const Icon(Icons.reply_rounded,color:Color(0xFF7137C8))),
+                  ));}),
+                ]);
+              }),
+            ListView(padding:const EdgeInsets.all(16),children:[
+              Text('Profil Toko',style:GoogleFonts.fredoka(fontSize:21,fontWeight:FontWeight.w700)),
+              const SizedBox(height:12),
+              GestureDetector(onTap:_pickStorePhoto,child:Container(height:150,decoration:BoxDecoration(color:const Color(0xFFF0EAF8),borderRadius:BorderRadius.circular(17),image:_storeImageUrl.isEmpty?null:DecorationImage(image:NetworkImage(_storeImageUrl),fit:BoxFit.cover)),child:_storeImageUrl.isEmpty?const Center(child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(Icons.add_a_photo_outlined,color:Color(0xFF7137C8),size:32),SizedBox(height:6),Text('Unggah foto/banner toko')])):null)),
+              const SizedBox(height:12),
+              TextField(controller:_name,decoration:const InputDecoration(labelText:'Nama toko')),
+              const SizedBox(height:10),TextField(controller:_description,maxLines:3,decoration:const InputDecoration(labelText:'Deskripsi toko')),
+              const SizedBox(height:10),TextField(controller:_address,maxLines:2,decoration:const InputDecoration(labelText:'Alamat lengkap toko')),
+              const SizedBox(height:10),TextField(controller:_phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Nomor WhatsApp toko')),
+              const SizedBox(height:14),FilledButton(onPressed:_saving?null:()=>_saveStore(store),child:Text(_saving?'Menyimpan…':'Simpan Profil Toko')),
+            ]),
+          ]),
+        );
       },
     ),
   );
+
 }
 
 
