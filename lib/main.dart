@@ -8565,11 +8565,11 @@ class KalaparStorePage extends StatelessWidget {
               trailing: Text(priceLabel, style: const TextStyle(color: Color(0xFF167447), fontWeight: FontWeight.w900)),
               onTap: () => Navigator.push(context, MaterialPageRoute(
                 builder: (_) => KalaparProductPage(productId: doc.id, product: {...item, 'storeName': name, 'ownerUid': store['ownerUid'] ?? ''}))),
-            )));
+            );
           }),
         ]);
       },
-    ));
+    )));
   }
 }
 
