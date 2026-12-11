@@ -7572,7 +7572,7 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
 
   @override
   Widget build(BuildContext context) => Theme(data: _kalaparSellerTheme(context), child: DefaultTabController(
-    length: 6,
+    length: 7,
     child: StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
       stream: _db.collection('kalapar_stores').doc(_storeId).snapshots(),
       builder: (context, storeSnapshot) {
@@ -7644,6 +7644,7 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
                   Tab(icon: Icon(Icons.local_offer_outlined,size:18),text:'Promosi'),
                   Tab(icon: Icon(Icons.star_outline_rounded,size:18),text:'Ulasan'),
                   Tab(icon: Icon(Icons.store_mall_directory_outlined,size:18),text:'Profil Toko'),
+                  Tab(icon: Icon(Icons.bar_chart_rounded,size:18),text:'Statistik'),
                 ],
               ),
             )),
@@ -7705,7 +7706,7 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
                   menuTile(Icons.local_shipping_outlined,'Pengiriman','Pengaturan kirim',3,tabContext),
                   menuTile(Icons.star_outline_rounded,'Ulasan','Lihat & balas',4,tabContext),
                   menuTile(Icons.storefront_outlined,'Profil Toko','Nama, foto, alamat',5,tabContext),
-                  menuTile(Icons.bar_chart_rounded,'Statistik','Performa toko',0,tabContext),
+                  menuTile(Icons.bar_chart_rounded,'Statistik','Performa toko',6,tabContext),
                   menuTile(Icons.settings_outlined,'Pengaturan','Operasional toko',5,tabContext),
                 ]),
               const SizedBox(height:16),
@@ -7819,6 +7820,37 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
               const SizedBox(height:10),TextField(controller:_address,maxLines:2,decoration:const InputDecoration(labelText:'Alamat lengkap toko')),
               const SizedBox(height:10),TextField(controller:_phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Nomor WhatsApp toko')),
               const SizedBox(height:14),FilledButton(onPressed:_saving?null:()=>_saveStore(store),child:Text(_saving?'Menyimpan…':'Simpan Profil Toko')),
+            ]),
+            ListView(padding: const EdgeInsets.all(16), children: [
+              Text('Statistik Toko', style: GoogleFonts.fredoka(fontSize: 21, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 5),
+              Text('Ringkasan performa tokomu berdasarkan data pesanan dan produk.', style: GoogleFonts.fredoka(fontSize: 12, color: const Color(0xFF68736B))),
+              const SizedBox(height: 14),
+              GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: 2,
+                crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.45, children: [
+                  StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+                    stream: _db.collection('kalapar_products').where('storeId', isEqualTo: _storeId).snapshots(),
+                    builder: (context, x) => statCard(Icons.inventory_2_outlined, '${x.data?.docs.length ?? 0}', 'Total Produk')),
+                  StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+                    stream: _db.collection('kalapar_orders').where('storeId', isEqualTo: _storeId).where('ownerUid', isEqualTo: _auth.currentUser?.uid).snapshots(),
+                    builder: (context, x) => statCard(Icons.receipt_long_outlined, '${x.data?.docs.length ?? 0}', 'Total Pesanan')),
+                  StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+                    stream: _db.collection('kalapar_reviews').where('storeId', isEqualTo: _storeId).where('isHidden', isEqualTo: false).snapshots(),
+                    builder: (context, x) => statCard(Icons.star_rounded, '${x.data?.docs.length ?? 0}', 'Total Ulasan')),
+                  StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+                    stream: _db.collection('kalapar_orders').where('storeId', isEqualTo: _storeId).where('ownerUid', isEqualTo: _auth.currentUser?.uid).where('status', isEqualTo: 'completed').snapshots(),
+                    builder: (context, x) {
+                      final total = (x.data?.docs ?? []).fold<int>(0, (sum, d) =>
+                        sum + ((d.data()['total'] ?? d.data()['subtotal'] ?? 0) as num).toInt());
+                      return statCard(Icons.payments_outlined, total >= 1000000 ? 'Rp ${(total / 1000000).toStringAsFixed(1)} jt' : 'Rp $total', 'Penjualan Selesai');
+                    }),
+                ]),
+              const SizedBox(height: 12),
+              Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(
+                color: Colors.white, borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: const Color(0xFFDDEBE1))),
+                child: const Text('Angka diperbarui otomatis saat data produk, pesanan, dan ulasan berubah.',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF68736B)))),
             ]),
           ]),
         );
