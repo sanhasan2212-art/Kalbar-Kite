@@ -7270,8 +7270,14 @@ class _KalaparApplicationPageState extends State<KalaparApplicationPage> {
                 border:OutlineInputBorder(borderRadius:BorderRadius.circular(14))),
                 validator:(v)=>(v==null||v.trim().length<4)?'Nomor polisi kendaraan wajib diisi.':null),
               const SizedBox(height:12),
+              OutlinedButton.icon(
+                onPressed: _locating ? null : _fillAddressFromLocation,
+                icon: _locating ? const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.my_location),
+                label: Text(_locating ? 'Mendeteksi lokasi…' : 'Gunakan lokasi perangkat'),
+              ),
               TextFormField(controller:_address,maxLines:3,decoration:InputDecoration(
-                labelText:'Alamat domisili lengkap kurir',prefixIcon:const Icon(Icons.home_outlined),
+                labelText:'Alamat domisili kurir (jalan, nomor, RT/RW, kelurahan)',prefixIcon:const Icon(Icons.home_outlined),
+                helperText:'Lokasi membantu mengisi alamat. RT/RW tetap periksa dan lengkapi manual.',
                 border:OutlineInputBorder(borderRadius:BorderRadius.circular(14))),
                 validator:(v)=>(v==null||v.trim().length<8)?'Alamat domisili wajib diisi.':null),
               const SizedBox(height:12),
