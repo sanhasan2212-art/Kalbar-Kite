@@ -7707,7 +7707,7 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
                         final value = (v['value'] as num?)?.toInt() ?? 0;
                         final discount = subtotal < minimum ? 0 : (v['type'] == 'percent'
                           ? (subtotal * value.clamp(0, 90) / 100).floor()
-                          : value.clamp(0, subtotal));
+                          : value.clamp(0, subtotal).toInt());
                         setState(() { _voucher.text = code; _voucherDiscountPreview = discount; });
                       }, child: Text(_voucher.text.toUpperCase() == code.toUpperCase() ? 'Dipilih' : 'Pakai')),
                     );
