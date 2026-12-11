@@ -170,6 +170,8 @@ if(path==="kalapar-courier-accept"&&method==="POST"){
   if(profile.courierStatus!=="active"||profile.courierAvailability!==true)throw Object.assign(Error("Aktifkan status siap menerima pesanan terlebih dahulu."),{status:403});
   const order=await getDoc(project,access,"kalapar_orders",orderId);
   if(!order||order.status!=="pending"||order.courierUid)throw Object.assign(Error("Pesanan sudah diambil atau tidak tersedia."),{status:409});
+  const activeOrders=await query(project,access,"kalapar_orders","courierUid",actor.uid,100);
+  if(activeOrders.some(row=>["accepted","picked_up","on_delivery"].includes(String(row.data.status||""))))throw Object.assign(Error("Selesaikan pengantaran yang sedang berjalan sebelum menerima pesanan baru."),{status:409});
   const now=new Date().toISOString();
   await writeDoc(project,access,"kalapar_orders",orderId,{...order,courierUid:actor.uid,courierName:String(profile.displayName||profile.name||actor.email||"Kurir"),courierPhone:String(profile.phone||profile.courierPhone||""),status:"accepted",acceptedAt:now,updatedAt:now});
   return json({ok:true,orderId,status:"accepted"});
