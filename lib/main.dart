@@ -8437,10 +8437,11 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
         final activeItems = items.where((x) => (x['storeId'] ?? '').toString() == activeStoreId).toList();
         final subtotal = activeItems.fold<int>(0, (sum,x) => sum + ((x['price'] as num?)?.toInt() ?? 0) * (x['quantity'] as int? ?? 1));
         final eligibleForFreeShipping = Store.kalaparFreeShippingEnabled && subtotal >= Store.kalaparFreeShippingMinSpend;
+        final estimatedBaseFee=(Store.kalaparBaseShippingFee+(_distanceKm>1?((_distanceKm-1)*1500).round():0));
         final shippingSubsidy = eligibleForFreeShipping
-            ? Store.kalaparFreeShippingMaxSubsidy.clamp(0, Store.kalaparBaseShippingFee)
+            ? Store.kalaparFreeShippingMaxSubsidy.clamp(0, estimatedBaseFee)
             : 0;
-        final shippingFee = (Store.kalaparBaseShippingFee - shippingSubsidy).clamp(0, Store.kalaparBaseShippingFee);
+        final shippingFee = (estimatedBaseFee - shippingSubsidy).clamp(0, estimatedBaseFee);
         final freeShipping = eligibleForFreeShipping && shippingFee == 0;
         final voucherDiscount = _voucherDiscountPreview.clamp(0, subtotal);
         final total = (subtotal - voucherDiscount) + shippingFee;
@@ -8527,6 +8528,13 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
                 title: const Text('Diskon voucher owner'),
                 trailing: Text('−Rp $voucherDiscount', style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w900))),
             const Text('Voucher tetap divalidasi ulang oleh server saat pesanan dibuat.', style: TextStyle(fontSize: 11, color: Colors.grey)),
+            Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const Text('Jarak pengantaran (perkiraan)',style:TextStyle(fontWeight:FontWeight.w900)),
+              const SizedBox(height:4),
+              Text('${_distanceKm.toStringAsFixed(1)} km · Tarif dihitung otomatis'),
+              Slider(value:_distanceKm.clamp(0,40),min:0,max:40,divisions:80,label:'${_distanceKm.toStringAsFixed(1)} km',onChanged:(v)=>setState(()=>_distanceKm=v)),
+              const Text('Masukkan perkiraan jarak toko ke alamat tujuan. Tarif akhir dihitung ulang oleh server.',style:TextStyle(fontSize:11,color:Colors.grey)),
+            ]))),
             ListTile(
               leading: const Icon(Icons.local_shipping_outlined),
               title: Text(freeShipping ? 'Gratis ongkir dari owner' : (eligibleForFreeShipping ? 'Subsidi ongkir owner' : 'Biaya pengantaran')),
