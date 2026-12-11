@@ -201,6 +201,29 @@ async function handleApi(request,env){const requestUrl=new URL(request.url),orig
   if(voucher&&voucherRow){await writeDoc(project,access,"kalapar_vouchers",voucherRow.id,{...voucher,usedCount:Number(voucher.usedCount||0)+1});}
   return json({ok:true,orderId,subtotal,voucherDiscount,shippingFee,shippingSubsidy,total},201);
 }
+if(path==="kalapar-review"&&method==="POST"){
+  const actor=await verifyUser(request,env,project,access);
+  const body=await request.json();
+  const orderId=String(body.orderId||"").trim(),productId=String(body.productId||"").trim();
+  const rating=Number(body.rating),reviewText=String(body.text||"").trim();
+  if(!orderId||!productId||!Number.isInteger(rating)||rating<1||rating>5||reviewText.length>500)
+    throw Object.assign(Error("Data ulasan tidak valid."),{status:400});
+  const order=await getDoc(project,access,"kalapar_orders",orderId);
+  if(!order||order.customerUid!==actor.uid||order.status!=="completed")
+    throw Object.assign(Error("Ulasan hanya bisa diberikan untuk pesanan milikmu yang sudah selesai."),{status:403});
+  const item=(Array.isArray(order.items)?order.items:[]).find(x=>String(x.productId||"")===productId);
+  if(!item)throw Object.assign(Error("Produk tidak ditemukan dalam pesanan ini."),{status:403});
+  const reviewId=(orderId+"_"+productId+"_"+actor.uid).replace(/[^a-zA-Z0-9_-]/g,"_");
+  const existing=await getDoc(project,access,"kalapar_reviews",reviewId);
+  if(existing)throw Object.assign(Error("Produk ini sudah pernah kamu ulas."),{status:409});
+  await writeDoc(project,access,"kalapar_reviews",reviewId,{
+    orderId,productId,productName:String(item.name||"Menu"),
+    storeId:String(order.storeId||""),ownerUid:String(order.ownerUid||""),
+    userUid:actor.uid,userName:String(actor.profile?.displayName||actor.email?.split("@")[0]||"Pengguna"),
+    rating,text:reviewText,isHidden:false,createdAt:new Date().toISOString()
+  });
+  return json({ok:true,reviewId},201);
+}
 const actor=await verifyAdmin(request,env,project,access);
 if(path==="me"&&method==="GET")return json({uid:actor.uid,email:actor.email,profile:actor.profile,isOwner:actor.uid===String(env.KALBAR_OWNER_UID||"")});
 if(path==="send-notification"&&method==="POST"){
