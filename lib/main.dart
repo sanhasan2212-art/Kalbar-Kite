@@ -7722,8 +7722,8 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
             const Text('Voucher tetap divalidasi ulang oleh server saat pesanan dibuat.', style: TextStyle(fontSize: 11, color: Colors.grey)),
             ListTile(
               leading: const Icon(Icons.local_shipping_outlined),
-              title: Text(freeShipping ? 'Subsidi ongkir owner aktif' : 'Biaya pengantaran'),
-              subtitle: Text(freeShipping ? 'Berlaku karena minimum belanja terpenuhi.' : 'Ongkir dasar dari pengaturan owner.'),
+              title: Text(freeShipping ? 'Gratis ongkir dari owner' : (eligibleForFreeShipping ? 'Subsidi ongkir owner' : 'Biaya pengantaran')),
+              subtitle: Text(eligibleForFreeShipping ? 'Subsidi owner Rp $shippingSubsidy diterapkan.' : 'Ongkir dasar dari pengaturan owner.'),
               trailing: Text('Rp ' + shippingFee.toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
             const ListTile(leading: Icon(Icons.account_balance_wallet_outlined), title: Text('Tunai (Bayar di Tempat)')),
