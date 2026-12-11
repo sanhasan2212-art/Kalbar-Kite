@@ -774,7 +774,8 @@ function renderAdminSettings(publicSettings={}){
     '<p class="muted settings-note">Poster ini hanya menjadi cadangan untuk event yang belum memiliki imageUrl. Poster khusus tiap event tetap dapat diunggah melalui menu Agenda Kalbar.</p>';
   c.innerHTML='<div class="settings-layout">'+
     card("Profil & keamanan","Atur nama, username, email, foto profil, dan kata sandi akun yang sedang digunakan.",form)+
-    card("Banner utama aplikasi","Ubah judul dan gambar carousel beranda hingga 3 slide.",bannerForm)+\n    card("Banner Donor Darah","Ubah judul, deskripsi, dan foto banner halaman Donor Darah.",donorBannerForm)+
+    card("Banner utama aplikasi","Ubah judul dan gambar carousel beranda hingga 3 slide.",bannerForm)+
+    card("Banner Donor Darah","Ubah judul, deskripsi, dan foto banner halaman Donor Darah.",donorBannerForm)+
     
     card("Poster agenda","Atur gambar cadangan untuk agenda lama tanpa poster. Setiap event juga bisa memiliki gambar sendiri.",eventFallbackForm)+
     card("Konten & kebijakan aplikasi","Kelola halaman bantuan dan kebijakan privasi untuk pengguna aplikasi.",contentForm)+'</div>';bindImagePreviews(c);
