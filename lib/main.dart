@@ -7958,6 +7958,35 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
   final _quickNote = TextEditingController();
   int _quickQuantity = 1;
   bool _quickSending = false;
+  bool _quickLocating = false;
+  double? _quickLatitude, _quickLongitude;
+
+  Future<void> _fillQuickAddressFromLocation() async {
+    if (_quickLocating) return;
+    setState(() => _quickLocating = true);
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) throw Exception('Izin lokasi belum diberikan.');
+      if (!await Geolocator.isLocationServiceEnabled()) throw Exception('Aktifkan GPS perangkat terlebih dahulu.');
+      final position = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.bestForNavigation, timeLimit: Duration(seconds: 25)));
+      final marks = await placemarkFromCoordinates(position.latitude, position.longitude);
+      final place = marks.isNotEmpty ? marks.first : null;
+      final parts = <String>[
+        if ((place?.street ?? '').trim().isNotEmpty) place!.street!.trim(),
+        if ((place?.subThoroughfare ?? '').trim().isNotEmpty) 'No. ${place!.subThoroughfare!.trim()}',
+        if ((place?.subLocality ?? '').trim().isNotEmpty) place!.subLocality!.trim(),
+        if ((place?.locality ?? '').trim().isNotEmpty) place!.locality!.trim(),
+        if ((place?.subAdministrativeArea ?? '').trim().isNotEmpty) place!.subAdministrativeArea!.trim(),
+        if ((place?.administrativeArea ?? '').trim().isNotEmpty) place!.administrativeArea!.trim(),
+        if ((place?.postalCode ?? '').trim().isNotEmpty) place!.postalCode!.trim(),
+      ];
+      _quickLatitude = position.latitude; _quickLongitude = position.longitude;
+      if (parts.isNotEmpty) _quickAddress.text = parts.join(', ');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Titik GPS ${position.latitude.toStringAsFixed(6)}, ${position.longitude.toStringAsFixed(6)} tersimpan. Lengkapi RT/RW dan patokan bila perlu.')));
+    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal mengambil lokasi: $e'))); }
+    finally { if (mounted) setState(() => _quickLocating = false); }
+  }
 
   @override
   void dispose() {
@@ -8008,6 +8037,8 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
             {'productId': widget.productId, 'quantity': _quickQuantity},
           ],
           'address': _quickAddress.text.trim(),
+          if (_quickLatitude != null && _quickLongitude != null) 'latitude': _quickLatitude,
+          if (_quickLatitude != null && _quickLongitude != null) 'longitude': _quickLongitude,
           'courierNote': _quickNote.text.trim(),
           'paymentMethod': 'cod',
         }),
@@ -8236,8 +8267,12 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
                   const SizedBox(height: 10),
                   const Text('Alamat Pengantaran',
                     style: TextStyle(fontWeight: FontWeight.w800)),
-                  TextField(
-                    controller: _quickAddress,
+                  SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                    onPressed: _quickLocating ? null : _fillQuickAddressFromLocation,
+                    icon: _quickLocating ? const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.my_location_rounded),
+                    label: Text(_quickLocating ? 'Mendeteksi lokasi...' : 'Gunakan lokasi GPS saya'),
+                  )),
+                  TextField(controller: _quickAddress, onChanged: (_) { _quickLatitude = null; _quickLongitude = null; },
                     maxLines: 2,
                     decoration: const InputDecoration(
                       hintText: 'Masukkan alamat lengkap penerima',
