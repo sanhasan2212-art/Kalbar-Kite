@@ -8125,7 +8125,7 @@ class _KalaparPageState extends State<KalaparPage> {
   @override
   Widget build(BuildContext context) {
     return Theme(data: _kalaparTheme(context), child: Scaffold(
-      backgroundColor: const Color(0xFFF7F8F6),
+      backgroundColor: Colors.white,
       body: SafeArea(child: CustomScrollView(slivers: [
         SliverAppBar(
           pinned: true, expandedHeight: 178, backgroundColor: Colors.white,
