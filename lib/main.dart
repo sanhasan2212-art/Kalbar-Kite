@@ -8125,6 +8125,7 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
           'items': items.map((x) => {'productId':x['productId'],'quantity':x['quantity']}).toList(),
           'address':_address.text.trim(),'courierNote':_note.text.trim(),
           'voucherCode':_voucher.text.trim().toUpperCase(),
+          'paymentMethod':'cod',
         }),
       ).timeout(const Duration(seconds: 25));
       final result = jsonDecode(response.body) as Map<String,dynamic>;
@@ -8246,7 +8247,39 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
               subtitle: Text(eligibleForFreeShipping ? 'Subsidi owner Rp $shippingSubsidy diterapkan.' : 'Ongkir dasar dari pengaturan owner.'),
               trailing: Text('Rp ' + shippingFee.toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
-            const ListTile(leading: Icon(Icons.account_balance_wallet_outlined), title: Text('Tunai (Bayar di Tempat)')),
+            const SizedBox(height: 14),
+            const Text('Metode Pembayaran', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFFEAF6EE),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFF167447), width: 1.3),
+              ),
+              child: const RadioListTile<String>(
+                value: 'cod', groupValue: 'cod', onChanged: null,
+                activeColor: Color(0xFF167447),
+                title: Text('COD · Bayar di tempat', style: TextStyle(fontWeight: FontWeight.w900)),
+                subtitle: Text('Bayar tunai kepada kurir saat pesanan diterima.'),
+                secondary: Icon(Icons.payments_outlined, color: Color(0xFF167447)),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFFF6F7F6),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFE4E7E4)),
+              ),
+              child: const ListTile(
+                enabled: false,
+                leading: Icon(Icons.credit_card_off_outlined),
+                title: Text('Pembayaran online'),
+                subtitle: Text('Belum tersedia. Akan diaktifkan setelah gateway pembayaran siap.'),
+                trailing: Text('Segera', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
+              ),
+            ),
+            const SizedBox(height: 14),
             Text('Subtotal: Rp ' + subtotal.toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
             Text('Total Pembayaran: Rp ' + total.toString(), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
             SizedBox(width: double.infinity, child: FilledButton(
