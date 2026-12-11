@@ -8932,6 +8932,13 @@ class _KalaparOrderHistoryPageState extends State<KalaparOrderHistoryPage> {
                           ),
                         );
                       }),
+                      if (completed && (order['courierUid'] ?? '').toString().isNotEmpty)
+                        FutureBuilder<DocumentSnapshot<Map<String,dynamic>>>(
+                          future:_db.collection('kalapar_courier_reviews').doc('${doc.id}_${_auth.currentUser!.uid}'.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'),'_')).get(),
+                          builder:(context,reviewSnap)=>reviewSnap.data?.exists==true
+                            ? const ListTile(leading:Icon(Icons.star_rounded,color:Color(0xFFE0A400)),title:Text('Kurir sudah diulas'))
+                            : ListTile(leading:const Icon(Icons.delivery_dining_rounded,color:Color(0xFF167447)),title:const Text('Beri ulasan kurir'),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>KalaparCourierReviewPage(orderId:doc.id)))),
+                        ),
                       const Divider(height: 18),
                       Row(children: [
                         const Expanded(child: Text('Total pesanan', style: TextStyle(color: Colors.grey, fontSize: 12))),
