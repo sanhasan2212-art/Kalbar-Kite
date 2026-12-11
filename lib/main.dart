@@ -7854,8 +7854,7 @@ class _KalaparPageState extends State<KalaparPage> {
                     ],
                   )),
                 ]),
-              ))),
-              );
+              )));
             },
           ),
         )),
