@@ -8570,6 +8570,123 @@ class _KalaparCartPageState extends State<KalaparCartPage> {
   ));
 }
 
+
+class KalaparCourierDashboardPage extends StatefulWidget {
+  const KalaparCourierDashboardPage({super.key});
+  @override
+  State<KalaparCourierDashboardPage> createState() => _KalaparCourierDashboardPageState();
+}
+class _KalaparCourierDashboardPageState extends State<KalaparCourierDashboardPage> {
+  bool _busy = false;
+  String? _error;
+
+  Future<Map<String,dynamic>> _post(String path, Map<String,dynamic> data) async {
+    final user = _auth.currentUser;
+    if (user == null) throw Exception('Masuk terlebih dahulu.');
+    final token = await user.getIdToken();
+    final response = await http.post(
+      Uri.parse('https://kalbarkite.dcxcomunity.my.id/api/$path'),
+      headers: {'Authorization':'Bearer $token','Content-Type':'application/json'},
+      body: jsonEncode(data),
+    ).timeout(const Duration(seconds: 20));
+    final payload = jsonDecode(response.body) as Map<String,dynamic>;
+    if (response.statusCode < 200 || response.statusCode >= 300 || payload['ok'] != true) {
+      throw Exception((payload['error'] ?? 'Permintaan gagal.').toString());
+    }
+    return payload;
+  }
+  Future<void> _availability(bool value) async {
+    setState(() => _busy = true);
+    try {
+      await _post('kalapar-courier-status', {'status':value ? 'available' : 'unavailable'});
+      if (mounted) setState(() => _error = null);
+    } catch (e) { if (mounted) setState(() => _error = e.toString()); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
+  Future<void> _accept(String id) async {
+    setState(() => _busy = true);
+    try { await _post('kalapar-courier-accept', {'orderId':id}); }
+    catch (e) { if (mounted) setState(() => _error = e.toString()); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
+  Future<void> _updateOrder(String id, String status) async {
+    setState(() => _busy = true);
+    try { await _post('kalapar-courier-update-order', {'orderId':id,'status':status}); }
+    catch (e) { if (mounted) setState(() => _error = e.toString()); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
+  String _money(dynamic value) => 'Rp ${(value as num?)?.toInt() ?? 0}';
+  @override
+  Widget build(BuildContext context) {
+    final user = _auth.currentUser;
+    if (user == null) return const _KalaparEmpty(message:'Masuk akun untuk membuka dashboard kurir.');
+    return Theme(data:_kalaparTheme(context), child:Scaffold(
+      appBar:AppBar(title:const Text('Dashboard Kurir')),
+      body:StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
+        stream:_db.collection('profiles').doc(user.uid).snapshots(),
+        builder:(context,profileSnap) {
+          final profile=profileSnap.data?.data() ?? <String,dynamic>{};
+          final active=profile['courierStatus']=='active';
+          final available=profile['courierAvailability']==true;
+          if (!profileSnap.hasData) return const Center(child:CircularProgressIndicator());
+          if (!active) return const _KalaparEmpty(message:'Pendaftaran kurir belum disetujui admin. Dashboard akan terbuka setelah verifikasi.');
+          return ListView(padding:const EdgeInsets.all(16),children:[
+            Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const Text('Status operasional',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
+              SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(available?'Siap menerima pesanan':'Sedang tidak tersedia'),subtitle:Text(available?'Pesanan baru akan muncul di bawah.':'Aktifkan untuk menerima pengantaran.'),value:available,onChanged:_busy?null:_availability),
+              if (_error!=null) Text(_error!,style:const TextStyle(color:Colors.red)),
+            ]))),
+            StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+              stream:_db.collection('kalapar_orders').where('courierUid',isEqualTo:user.uid).snapshots(),
+              builder:(context,snap) {
+                final docs=snap.data?.docs ?? [];
+                final completed=docs.where((d)=>d.data()['status']=='completed').toList();
+                final earnings=completed.fold<int>(0,(sum,d)=>sum+((d.data()['courierEarning'] as num?)?.toInt() ?? ((d.data()['shippingFee'] as num?)?.toInt() ?? 0)));
+                final ratings=completed.length;
+                return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  const SizedBox(height:8),
+                  GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,childAspectRatio:1.8,mainAxisSpacing:8,crossAxisSpacing:8,children:[
+                    _courierStat('Total antar',docs.length.toString(),Icons.delivery_dining),
+                    _courierStat('Pesanan selesai',completed.length.toString(),Icons.check_circle_outline),
+                    _courierStat('Penghasilan tercatat',_money(earnings),Icons.account_balance_wallet_outlined),
+                    _courierStat('Ulasan diterima',ratings.toString(),Icons.star_outline),
+                  ]),
+                  const SizedBox(height:18),
+                  const Text('Pesanan tersedia',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+                  StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+                    stream:_db.collection('kalapar_orders').where('status',isEqualTo:'pending').snapshots(),
+                    builder:(context,availableSnap) {
+                      final orders=availableSnap.data?.docs ?? [];
+                      if(orders.isEmpty)return const Padding(padding:EdgeInsets.all(18),child:Text('Belum ada pesanan yang menunggu kurir.'));
+                      return Column(children:orders.map((doc){final data=doc.data();return Card(child:ListTile(title:Text((data['storeName']??'Toko KALAPAR').toString()),subtitle:Text((data['address']??'').toString(),maxLines:2,overflow:TextOverflow.ellipsis),trailing:Text(_money(data['shippingFee'])),onTap:_busy?null:()=>_accept(doc.id)));}).toList());
+                    },
+                  ),
+                  const SizedBox(height:18),
+                  const Text('Pengantaran saya',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+                  ...docs.map((doc)=>_courierOrderTile(doc.id,doc.data())),
+                ]);
+              },
+            ),
+          ]);
+        },
+      ),
+    ));
+  }
+  Widget _courierStat(String title,String value,IconData icon)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(icon,color:const Color(0xFF167447)),const Spacer(),Text(value,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),Text(title,style:const TextStyle(fontSize:11,color:Colors.grey))])));
+  Widget _courierOrderTile(String id,Map<String,dynamic> order){
+    final status=(order['status']??'pending').toString();
+    final next=status=='accepted'?'picked_up':status=='picked_up'?'on_delivery':status=='on_delivery'?'completed':'';
+    final label=status=='accepted'?'Barang diambil':status=='picked_up'?'Mulai antar':status=='on_delivery'?'Tandai selesai':'';
+    return Card(child:Padding(padding:const EdgeInsets.all(13),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text((order['storeName']??'Pesanan KALAPAR').toString(),style:const TextStyle(fontWeight:FontWeight.w900)),
+      Text((order['address']??'').toString(),maxLines:2,overflow:TextOverflow.ellipsis),
+      Text('Status: ${status.replaceAll('_',' ')} · ${_money(order['shippingFee'])}'),
+      if(next.isNotEmpty)Align(alignment:Alignment.centerRight,child:FilledButton(onPressed:_busy?null:()=>_updateOrder(id,next),child:Text(label))),
+      if(status=='on_delivery')Text('Aktifkan izin lokasi agar pelanggan dapat melihat perjalanan kurir dari halaman pelacakan.',style:TextStyle(fontSize:11,color:Colors.grey.shade700)),
+    ])));
+  }
+}
+
 class KalaparOrderHistoryPage extends StatefulWidget {
   const KalaparOrderHistoryPage({super.key});
   @override
