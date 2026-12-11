@@ -263,7 +263,8 @@ if(path==="kalapar-checkout"&&method==="POST"){
     voucherDiscount=voucher.type==="percent"?Math.floor(subtotal*Math.min(90,Number(voucher.value||0))/100):Math.min(subtotal,Number(voucher.value||0));
   }
   const config=await getDoc(project,access,"app_config","public")||{};
-  const baseShippingFee=Math.max(0,Number(config.kalaparBaseShippingFee??config.kalaparBaseShippingFee===0?config.kalaparBaseShippingFee:5000));
+  const configuredBaseFee=Number(config.kalaparBaseShippingFee);
+  const baseShippingFee=Math.max(0,Number.isFinite(configuredBaseFee)?configuredBaseFee:5000);
   const eligible=config.kalaparFreeShippingEnabled!==false&&subtotal>=Math.max(0,Number(config.kalaparFreeShippingMinSpend||0));
   const shippingSubsidy=eligible?Math.min(baseShippingFee,Math.max(0,Number(config.kalaparFreeShippingMaxSubsidy||0))):0;
   const shippingFee=baseShippingFee-shippingSubsidy,total=Math.max(0,subtotal-voucherDiscount)+shippingFee;
@@ -274,7 +275,7 @@ if(path==="kalapar-checkout"&&method==="POST"){
     customerUid:actor.uid,ownerUid,storeId:productRows[0].product.storeId,
     storeName:String(store.name||store.storeName||"Toko KALAPAR"),items:orderItems,
     subtotal,voucherCode:voucherCode||"",voucherDiscount,shippingFee,shippingSubsidy,total,
-    address,courierNote,latitude,longitude,distanceKm,baseShippingFee:baseFee,paymentMethod,status:"pending",createdAt:new Date().toISOString()
+    address,courierNote,latitude,longitude,distanceKm,baseShippingFee,paymentMethod,status:"pending",createdAt:new Date().toISOString()
   });
   for(const x of productRows)await writeDoc(project,access,"kalapar_products",x.id,{...x.product,stock:Number(x.product.stock||0)-x.quantity,updatedAt:new Date().toISOString()});
   if(voucher&&voucherRow){await writeDoc(project,access,"kalapar_vouchers",voucherRow.id,{...voucher,usedCount:Number(voucher.usedCount||0)+1});}
