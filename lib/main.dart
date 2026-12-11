@@ -7373,6 +7373,14 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
 class KalaparCartState {
   static final ValueNotifier<List<Map<String,dynamic>>> items = ValueNotifier([]);
   static final Set<String> favorites = <String>{};
+  static Future<void> loadFavorites() async {
+    final saved = Store.prefs?.getStringList('kalapar_favorites') ?? <String>[];
+    favorites..clear()..addAll(saved);
+  }
+  static Future<void> toggleFavorite(String id) async {
+    if (!favorites.add(id)) favorites.remove(id);
+    await Store.prefs?.setStringList('kalapar_favorites', favorites.toList());
+  }
   static void add(Map<String,dynamic> item) {
     final next = items.value.map((x) => Map<String,dynamic>.from(x)).toList();
     final i = next.indexWhere((x) => x['productId'] == item['productId']);
@@ -7432,9 +7440,10 @@ class _KalaparProductPageState extends State<KalaparProductPage> {
       body: CustomScrollView(slivers: [
         SliverAppBar(expandedHeight: 230, pinned: true, title: Text(name),
           actions: [
-            IconButton(onPressed: () => setState(() {
-              if (!KalaparCartState.favorites.add(widget.productId)) KalaparCartState.favorites.remove(widget.productId);
-            }), icon: Icon(KalaparCartState.favorites.contains(widget.productId) ? Icons.favorite : Icons.favorite_border)),
+            IconButton(onPressed: () async {
+              await KalaparCartState.toggleFavorite(widget.productId);
+              if (mounted) setState(() {});
+            }, icon: Icon(KalaparCartState.favorites.contains(widget.productId) ? Icons.favorite : Icons.favorite_border)),
             IconButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const KalaparCartPage())), icon: const Icon(Icons.shopping_bag_outlined)),
           ],
           flexibleSpace: FlexibleSpaceBar(background: image.isEmpty
@@ -7601,6 +7610,8 @@ class KalaparFavoritesPage extends StatefulWidget {
 }
 class _KalaparFavoritesPageState extends State<KalaparFavoritesPage> {
   @override
+  void initState() { super.initState(); KalaparCartState.loadFavorites(); }
+  @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Favorit KALAPAR')),
     body: StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
@@ -7617,7 +7628,7 @@ class _KalaparFavoritesPageState extends State<KalaparFavoritesPage> {
             subtitle: Text('Rp '+((p['price'] as num?)?.toInt()??0).toString()),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => KalaparProductPage(productId:doc.id,product:p))),
             trailing: IconButton(icon: const Icon(Icons.favorite,color:Colors.red),
-              onPressed: () { setState(() => KalaparCartState.favorites.remove(doc.id)); }),
+              onPressed: () async { await KalaparCartState.toggleFavorite(doc.id); if (mounted) setState(() {}); }),
           ));
         }).toList());
       },
@@ -7636,6 +7647,8 @@ class _KalaparPageState extends State<KalaparPage> {
   static const _green = Color(0xFF167447);
   List<String> get _categories => ['Semua', ...Store.kalaparCategories];
   String _category = 'Semua';
+  @override
+  void initState() { super.initState(); KalaparCartState.loadFavorites(); }
   @override
   void dispose() { _search.dispose(); super.dispose(); }
 
@@ -7856,6 +7869,9 @@ class _KalaparPageState extends State<KalaparPage> {
                       Expanded(child:image.isEmpty?Container(color:const Color(0xFFE4F1E8),child:const Center(child:Icon(Icons.fastfood,color:Color(0xFF167447),size:40))):CachedNetworkImage(imageUrl:image,fit:BoxFit.cover,width:double.infinity)),
                       Padding(padding:const EdgeInsets.all(9),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                         Text((p['name']??'Menu').toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w900)),
+                        StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+                          stream:_db.collection('kalapar_reviews').where('productId',isEqualTo:doc.id).where('isHidden',isEqualTo:false).snapshots(),
+                          builder:(context,reviewSnap){final rows=reviewSnap.data?.docs??[];final avg=rows.isEmpty?0.0:rows.map((x)=>(x.data()['rating'] as num?)?.toDouble()??0).reduce((a,b)=>a+b)/rows.length;return Text(rows.isEmpty?'Belum ada ulasan':'★ '+avg.toStringAsFixed(1)+' ('+rows.length.toString()+')',style:const TextStyle(color:Color(0xFF9A6A00),fontSize:10,fontWeight:FontWeight.w800));}),
                         Text('Rp '+((p['price'] as num?)?.toInt()??0).toString(),style:const TextStyle(color:Color(0xFF167447),fontWeight:FontWeight.w900)),
                       ])),
                     ]))));
@@ -7926,6 +7942,9 @@ class _KalaparPageState extends State<KalaparPage> {
                           Text((data['description'] ?? 'Kuliner lokal Kalimantan Barat').toString(),
                             maxLines: 2, overflow: TextOverflow.ellipsis,
                             style: TextStyle(fontSize: 12, height: 1.4, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                          StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+                            stream:_db.collection('kalapar_reviews').where('storeId',isEqualTo:doc.id).where('isHidden',isEqualTo:false).snapshots(),
+                            builder:(context,reviewSnap){final rows=reviewSnap.data?.docs??[];final avg=rows.isEmpty?0.0:rows.map((x)=>(x.data()['rating'] as num?)?.toDouble()??0).reduce((a,b)=>a+b)/rows.length;return Padding(padding:const EdgeInsets.only(top:5),child:Text(rows.isEmpty?'Belum ada rating':'★ '+avg.toStringAsFixed(1)+' · '+rows.length.toString()+' ulasan',style:const TextStyle(color:Color(0xFF9A6A00),fontSize:11,fontWeight:FontWeight.w800)));}),
                           const SizedBox(height: 7),
                           Row(children: [
                             const Icon(Icons.location_on_outlined, size: 15, color: _green),
