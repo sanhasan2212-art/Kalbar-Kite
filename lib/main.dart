@@ -7475,13 +7475,21 @@ class _KalaparMerchantPageState extends State<KalaparMerchantPage> {
               ),
               const SizedBox(height: 12),
               Row(children:[
-                Expanded(child:statCard(Icons.inventory_2_outlined,'…','Produk')),
-                const SizedBox(width:8),
-                Expanded(child:statCard(Icons.receipt_long_outlined,'…','Pesanan')),
-                const SizedBox(width:8),
-                Expanded(child:statCard(Icons.star_rounded,'…','Ulasan')),
-                const SizedBox(width:8),
-                Expanded(child:statCard(Icons.payments_outlined,'…','Penjualan')),
+                Expanded(child:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+                  stream:_db.collection('kalapar_products').where('storeId',isEqualTo:_storeId).snapshots(),
+                  builder:(context,x)=>statCard(Icons.inventory_2_outlined,'${x.data?.docs.length??0}','Produk'))),
+                const SizedBox(width:7),
+                Expanded(child:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+                  stream:_db.collection('kalapar_orders').where('storeId',isEqualTo:_storeId).where('ownerUid',isEqualTo:_auth.currentUser?.uid).snapshots(),
+                  builder:(context,x)=>statCard(Icons.receipt_long_outlined,'${x.data?.docs.length??0}','Pesanan'))),
+                const SizedBox(width:7),
+                Expanded(child:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+                  stream:_db.collection('kalapar_reviews').where('storeId',isEqualTo:_storeId).where('isHidden',isEqualTo:false).snapshots(),
+                  builder:(context,x)=>statCard(Icons.star_rounded,'${x.data?.docs.length??0}','Ulasan'))),
+                const SizedBox(width:7),
+                Expanded(child:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+                  stream:_db.collection('kalapar_orders').where('storeId',isEqualTo:_storeId).where('ownerUid',isEqualTo:_auth.currentUser?.uid).where('status',isEqualTo:'completed').snapshots(),
+                  builder:(context,x){final total=(x.data?.docs??[]).fold<int>(0,(sum,d)=>sum+((d.data()['total']??d.data()['subtotal']??0) as num).toInt());return statCard(Icons.payments_outlined,total>=1000000?'Rp ${(total/1000000).toStringAsFixed(1)} jt':'Rp ${total.toString()}','Penjualan');})),
               ]),
               const SizedBox(height: 18),
               Text('Menu Kelola Toko',style:GoogleFonts.fredoka(fontSize:19,fontWeight:FontWeight.w700,color:const Color(0xFF20152E))),
