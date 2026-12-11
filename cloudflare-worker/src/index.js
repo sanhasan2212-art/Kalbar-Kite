@@ -150,7 +150,8 @@ async function sendFcmNotification(project,sa,rows,title,body,imageUrl=""){
 function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","x-frame-options":"DENY","permissions-policy":"camera=(), microphone=(), geolocation=()","cross-origin-resource-policy":"same-origin","strict-transport-security":"max-age=31536000; includeSubDomains"}})}
 async function handleApi(request,env){const requestUrl=new URL(request.url),origin=request.headers.get("origin"),fetchSite=request.headers.get("sec-fetch-site"),allowedMethods=new Set(["GET","POST","PATCH","DELETE"]);if(!allowedMethods.has(request.method))throw Object.assign(Error("Metode tidak diizinkan."),{status:405});if(origin&&origin!==requestUrl.origin)throw Object.assign(Error("Permintaan lintas-origin ditolak."),{status:403});if(fetchSite==="cross-site")throw Object.assign(Error("Permintaan lintas-situs ditolak."),{status:403});const contentLength=Number(request.headers.get("content-length")||0);if(contentLength>1048576)throw Object.assign(Error("Ukuran permintaan melebihi batas 1 MB."),{status:413});const project=env.FIREBASE_PROJECT_ID,sa=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT||"{}");if(!project||sa.project_id!==project)throw Object.assign(Error("Konfigurasi Worker belum lengkap. Periksa FIREBASE_PROJECT_ID dan FIREBASE_SERVICE_ACCOUNT."),{status:503});const access=await getAccessToken(sa),url=new URL(request.url),path=url.pathname.replace(/^\/api\/?/,""),method=request.method;if(path==="social-notification"&&method==="POST")return await handleSocialNotification(request,env,project,access);if(path==="kalapar-checkout"&&method==="POST"){
   const actor=await verifyUser(request,env,project,access);
-  const body=await request.json(),items=Array.isArray(body.items)?body.items:[];
+  const body=await request.json(),items=Array.isArray(body.items)?body.items:[],paymentMethod=String(body.paymentMethod||"cod").toLowerCase();
+  if(paymentMethod!=="cod")throw Object.assign(Error("Metode pembayaran online belum tersedia. Pilih COD."),{status:400});
   const address=String(body.address||"").trim(),courierNote=String(body.courierNote||"").trim(),voucherCode=String(body.voucherCode||"").trim().toUpperCase();
   if(!items.length||items.length>30)throw Object.assign(Error("Keranjang kosong atau terlalu banyak item."),{status:400});
   if(address.length<8||address.length>500)throw Object.assign(Error("Alamat pengantaran wajib diisi dengan benar."),{status:400});
@@ -194,7 +195,7 @@ async function handleApi(request,env){const requestUrl=new URL(request.url),orig
     customerUid:actor.uid,ownerUid,storeId:productRows[0].product.storeId,
     storeName:String(store.name||store.storeName||"Toko KALAPAR"),items:orderItems,
     subtotal,voucherCode:voucherCode||"",voucherDiscount,shippingFee,shippingSubsidy:subsidy,total,
-    address,courierNote,paymentMethod:"cod",status:"pending",createdAt:new Date().toISOString()
+    address,courierNote,paymentMethod,status:"pending",createdAt:new Date().toISOString()
   });
   for(const x of productRows)await writeDoc(project,access,"kalapar_products",x.id,{...x.product,stock:Number(x.product.stock||0)-x.quantity,updatedAt:new Date().toISOString()});
   if(voucher&&voucherRow){await writeDoc(project,access,"kalapar_vouchers",voucherRow.id,{...voucher,usedCount:Number(voucher.usedCount||0)+1});}
