@@ -228,9 +228,10 @@ if(path==="kalapar-checkout"&&method==="POST"){
   const actor=await verifyUser(request,env,project,access);
   const body=await request.json(),items=Array.isArray(body.items)?body.items:[],paymentMethod=String(body.paymentMethod||"cod").toLowerCase();
   if(paymentMethod!=="cod")throw Object.assign(Error("Metode pembayaran online belum tersedia. Pilih COD."),{status:400});
-  const address=String(body.address||"").trim(),courierNote=String(body.courierNote||"").trim(),voucherCode=String(body.voucherCode||"").trim().toUpperCase();
+  const address=String(body.address||"").trim(),courierNote=String(body.courierNote||"").trim(),voucherCode=String(body.voucherCode||"").trim().toUpperCase(),distanceKm=Number(body.distanceKm||0);
   if(!items.length||items.length>30)throw Object.assign(Error("Keranjang kosong atau terlalu banyak item."),{status:400});
   if(address.length<8||address.length>500)throw Object.assign(Error("Alamat pengantaran wajib diisi dengan benar."),{status:400});
+   if(!Number.isFinite(distanceKm)||distanceKm<0||distanceKm>100)throw Object.assign(Error("Jarak pengantaran tidak valid."),{status:400});
   const productRows=[],storeIds=new Set();let subtotal=0;
   for(const item of items){
     const productId=String(item.productId||""),quantity=Number(item.quantity||0);
