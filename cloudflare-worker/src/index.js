@@ -222,7 +222,7 @@ if(path==="kalapar-shipping-quote"&&method==="POST"){
   const calculatedFee=Math.max(baseFee,Math.round(baseFee+Math.max(0,distanceKm-1)*perKmFee));
   const eligible=config.kalaparFreeShippingEnabled!==false&&subtotal>=Number(config.kalaparFreeShippingMinSpend||0);
   const subsidy=eligible?Math.min(calculatedFee,Math.max(0,Number(config.kalaparFreeShippingMaxSubsidy||0))):0;
-  return json({ok:true,distanceKm,baseShippingFee:calculatedFee,shippingPerKm:perKmFee,shippingSubsidy:subsidy,shippingFee:calculatedFee-subsidy,totalShipping:calculatedFee-subsidy});
+  return json({ok:true,distanceKm,baseShippingFee:calculatedFee,shippingPerKm:perKmFee,shippingSubsidy,shippingFee:calculatedFee-subsidy,totalShipping:calculatedFee-subsidy});
 }
 if(path==="kalapar-checkout"&&method==="POST"){
   const actor=await verifyUser(request,env,project,access);
@@ -263,22 +263,22 @@ if(path==="kalapar-checkout"&&method==="POST"){
     voucherDiscount=voucher.type==="percent"?Math.floor(subtotal*Math.min(90,Number(voucher.value||0))/100):Math.min(subtotal,Number(voucher.value||0));
   }
   const config=await getDoc(project,access,"app_config","public")||{};
-  const baseFee=Math.max(0,Number(config.kalaparBaseShippingFee||0));
-  const eligible=config.kalaparFreeShippingEnabled!==false&&subtotal>=Number(config.kalaparFreeShippingMinSpend||0);
-  const subsidy=eligible?Math.min(baseFee,Math.max(0,Number(config.kalaparFreeShippingMaxSubsidy||0))):0;
-  const shippingFee=baseFee-subsidy,total=Math.max(0,subtotal-voucherDiscount)+shippingFee;
+  const baseShippingFee=Math.max(0,Number(config.kalaparBaseShippingFee??config.kalaparBaseShippingFee===0?config.kalaparBaseShippingFee:5000));
+  const eligible=config.kalaparFreeShippingEnabled!==false&&subtotal>=Math.max(0,Number(config.kalaparFreeShippingMinSpend||0));
+  const shippingSubsidy=eligible?Math.min(baseShippingFee,Math.max(0,Number(config.kalaparFreeShippingMaxSubsidy||0))):0;
+  const shippingFee=baseShippingFee-shippingSubsidy,total=Math.max(0,subtotal-voucherDiscount)+shippingFee;
   const store=productRows[0].store;
   const orderItems=productRows.map(x=>({productId:x.id,name:String(x.product.name||"Menu"),quantity:x.quantity,unitPrice:x.unitPrice,originalPrice:x.originalPrice,discountPercent:Number(x.product.discountPercent||0),imageUrl:String(x.product.imageUrl||"")}));
   const orderId="kalapar_"+crypto.randomUUID().replace(/-/g,"");
   await writeDoc(project,access,"kalapar_orders",orderId,{
     customerUid:actor.uid,ownerUid,storeId:productRows[0].product.storeId,
     storeName:String(store.name||store.storeName||"Toko KALAPAR"),items:orderItems,
-    subtotal,voucherCode:voucherCode||"",voucherDiscount,shippingFee,shippingSubsidy:subsidy,total,
+    subtotal,voucherCode:voucherCode||"",voucherDiscount,shippingFee,shippingSubsidy,total,
     address,courierNote,latitude,longitude,distanceKm,baseShippingFee:baseFee,paymentMethod,status:"pending",createdAt:new Date().toISOString()
   });
   for(const x of productRows)await writeDoc(project,access,"kalapar_products",x.id,{...x.product,stock:Number(x.product.stock||0)-x.quantity,updatedAt:new Date().toISOString()});
   if(voucher&&voucherRow){await writeDoc(project,access,"kalapar_vouchers",voucherRow.id,{...voucher,usedCount:Number(voucher.usedCount||0)+1});}
-  return json({ok:true,orderId,subtotal,voucherDiscount,shippingFee,shippingSubsidy:subsidy,total},201);
+  return json({ok:true,orderId,subtotal,voucherDiscount,shippingFee,shippingSubsidy,total},201);
 }
 if(path==="kalapar-review"&&method==="POST"){
   const actor=await verifyUser(request,env,project,access);
@@ -304,7 +304,12 @@ if(path==="kalapar-review"&&method==="POST"){
   return json({ok:true,reviewId},201);
 }
 const publicApplicationCreate=method==="POST"&&/^collection\/(?:courier_applications|kalapar_store_applications)$/.test(path);
-const actor=publicApplicationCreate?await verifyUser(request,env,project,access):await verifyAdmin(request,env,project,access);
+const publicApplicationRead=method==="GET"&&/^collection\/(?:courier_applications|kalapar_store_applications)\/[A-Za-z0-9_-]+$/.test(path);
+const publicOrderCreate=path==="kalapar-checkout"&&method==="POST";
+const publicCourierOperation=["kalapar-order-tracking","kalapar-courier-status","kalapar-courier-accept","kalapar-courier-location","kalapar-courier-update-order","kalapar-courier-review"].includes(path);
+const actor=(publicApplicationCreate||publicApplicationRead||publicOrderCreate||publicCourierOperation)
+  ?await verifyUser(request,env,project,access)
+  :await verifyAdmin(request,env,project,access);
 if(path==="me"&&method==="GET")return json({uid:actor.uid,email:actor.email,profile:actor.profile,isOwner:actor.uid===String(env.KALBAR_OWNER_UID||"")});
 if(path==="send-notification"&&method==="POST"){
   const body=await request.json(),title=String(body.title||"").trim(),messageBody=String(body.body||"").trim(),imageUrl=String(body.imageUrl||"").trim();
@@ -702,8 +707,16 @@ if(path==="import-legacy-dictionary"&&method==="POST"){
 const collectionMatch=path.match(/^collection(?:\/([^/]+))?(?:\/([^/]+))?$/);
 if(collectionMatch){const col=decodeURIComponent(collectionMatch[1]||url.searchParams.get("name")||(method==="POST"?(await request.clone().json().catch(()=>({}))).name:"")||"");if(!ALLOWED.has(col))throw Object.assign(Error("Koleksi tidak diizinkan."),{status:400});const id=collectionMatch[2]?decodeURIComponent(collectionMatch[2]):null;
 const applicationCreate=method==="POST"&&!id&&["kalapar_store_applications","courier_applications"].includes(col);
- const courierReviewRead=col==="kalapar_courier_reviews"&&method==="GET"&&actor.uid===String(env.KALBAR_OWNER_UID||"");
- if(["kalapar_store_applications","courier_applications","kalapar_stores","kalapar_products","kalapar_promos","kalapar_vouchers","kalapar_reviews","kalapar_orders","kalapar_complaints","kalapar_courier_reviews"].includes(col)&&actor.uid!==String(env.KALBAR_OWNER_UID||"")&&!applicationCreate&&!courierReviewRead)throw Object.assign(Error("Panel KALAPAR hanya dapat diakses owner utama."),{status:403});
+ const applicationRead=method==="GET"&&!!id&&["kalapar_store_applications","courier_applications"].includes(col);
+ if(applicationCreate){
+   if(!["kalapar_store_applications","courier_applications"].includes(col))throw Object.assign(Error("Koleksi pengajuan tidak valid."),{status:400});
+ } else if(applicationRead){
+   const application=await getDoc(project,access,col,id);
+   if(!application||application.ownerUid!==actor.uid)throw Object.assign(Error("Pengajuan ini bukan milik akunmu."),{status:403});
+   return json({id,...application});
+ } else if(["kalapar_store_applications","courier_applications","kalapar_stores","kalapar_products","kalapar_promos","kalapar_vouchers","kalapar_reviews","kalapar_orders","kalapar_complaints","kalapar_courier_reviews"].includes(col)&&actor.uid!==String(env.KALBAR_OWNER_UID||"")){
+   throw Object.assign(Error("Panel KALAPAR hanya dapat diakses owner utama."),{status:403});
+ }
 if(method==="GET"&&!id){const items=await query(project,access,col,null,null,5000);return json({items:items.map(x=>({id:x.id,...x.data}))})}
 if(method==="POST"&&!id){const body=await request.json(),data=body.data||{};if(["kalapar_store_applications","courier_applications"].includes(col)){const allowed=col==="courier_applications"?["ownerUid","email","name","phone","district","latitude","longitude","vehicle","vehiclePlate","address","courierPhotoUrl","vehiclePhotoUrl","notes","status","createdAt"]:["ownerUid","ownerEmail","name","storeName","phone","district","address","description","imageUrl","status","createdAt"];if(data.ownerUid!==actor.uid||data.status!=="pending"||Object.keys(data).some(k=>!allowed.includes(k)))throw Object.assign(Error("Data pengajuan tidak valid atau bukan milik akun ini."),{status:403});if(col==="courier_applications"&&(!data.courierPhotoUrl||!data.vehiclePhotoUrl||!data.vehiclePlate||!data.address))throw Object.assign(Error("Foto diri, foto kendaraan, nomor polisi, dan alamat wajib diisi."),{status:400});if(col==="kalapar_store_applications"&&(!data.storeName||!data.address||!data.description))throw Object.assign(Error("Nama, alamat, dan deskripsi toko wajib diisi."),{status:400});}if(col==="dictionary"&&(!data.word||!data.meaning))throw Error("Kata dan arti wajib diisi.");if(col==="history_posts"&&!data.title)throw Error("Judul sejarah wajib diisi.");if(col==="pantun_posts"&&(!data.first||!data.second||!data.third||!data.fourth))throw Error("Empat baris pantun wajib diisi.");if(col==="admin_events"&&(!data.title||!data.scheduledAt||!Number.isFinite(Date.parse(data.scheduledAt))))throw Error("Judul dan tanggal agenda yang valid wajib diisi.");if(applicationCreate){const existing=await query(project,access,col,"ownerUid",actor.uid,100);if(existing.some(x=>x.data.status==="pending"))throw Object.assign(Error("Pengajuanmu masih menunggu pemeriksaan admin."),{status:409});}const newId=await writeDoc(project,access,col,null,data);await audit(project,access,actor,"create",col+"/"+newId,{fields:Object.keys(data)});return json({id:newId,ok:true},201)}
 if(method==="DELETE"&&id){if(col==="profiles"){const target=await getDoc(project,access,col,id);if(target&&(target.role==="admin"||target.isAdmin===true)){if(id===actor.uid)throw Object.assign(Error("Akun admin yang sedang digunakan tidak dapat dihapus dari panel ini."),{status:403});const profiles=await query(project,access,"profiles",null,null,5000);if(profiles.filter(x=>x.data.role==="admin"||x.data.isAdmin===true).length<=1)throw Object.assign(Error("Admin terakhir tidak boleh dihapus."),{status:409});}}await deleteDoc(project,access,col,id);await audit(project,access,actor,"delete",col+"/"+id);return json({ok:true})}
