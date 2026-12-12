@@ -8698,6 +8698,14 @@ class _KalaparCourierDashboardPageState extends State<KalaparCourierDashboardPag
     catch (e) { if (mounted) setState(() => _error = e.toString()); }
     finally { if (mounted) setState(() => _busy = false); }
   }
+  Future<void> _decline(String id) async {
+    setState(() => _busy = true);
+    try {
+      await _post('kalapar-courier-decline', {'orderId':id});
+      if (mounted) setState(() => _error = null);
+    } catch (e) { if (mounted) setState(() => _error = e.toString()); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
   Future<void> _shareLocation(String orderId) async {
     setState(() => _busy = true);
     try {
@@ -8760,9 +8768,28 @@ class _KalaparCourierDashboardPageState extends State<KalaparCourierDashboardPag
                   StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
                     stream:_db.collection('kalapar_orders').where('status',isEqualTo:'pending').snapshots(),
                     builder:(context,availableSnap) {
-                      final orders=availableSnap.data?.docs ?? [];
-                      if(orders.isEmpty)return const Padding(padding:EdgeInsets.all(18),child:Text('Belum ada pesanan yang menunggu kurir.'));
-                      return Column(children:orders.map((doc){final data=doc.data();return Card(child:ListTile(title:Text((data['storeName']??'Toko KALAPAR').toString()),subtitle:Text((data['address']??'').toString(),maxLines:2,overflow:TextOverflow.ellipsis),trailing:Text(_money(data['shippingFee'])),onTap:_busy?null:()=>_accept(doc.id)));}).toList());
+                      final orders=(availableSnap.data?.docs ?? []).where((doc){
+                        final declined=List<String>.from(doc.data()['declinedByUids']??const <String>[]);
+                        return !declined.contains(user.uid);
+                      }).toList();
+                      if(orders.isEmpty)return const Padding(padding:EdgeInsets.all(18),child:Text('Belum ada pesanan baru untukmu.'));
+                      return Column(children:orders.map((doc){
+                        final data=doc.data();
+                        final items=(data['items'] as List?)??const [];
+                        return Card(margin:const EdgeInsets.only(top:10),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                          Row(children:[const Icon(Icons.storefront_outlined,color:Color(0xFF167447)),const SizedBox(width:8),Expanded(child:Text((data['storeName']??'Toko KALAPAR').toString(),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:15))),Text(_money(data['shippingFee']),style:const TextStyle(fontWeight:FontWeight.w900,color:Color(0xFF167447)))]),
+                          const SizedBox(height:8),
+                          Row(crossAxisAlignment:CrossAxisAlignment.start,children:[const Icon(Icons.location_on_outlined,size:18,color:Colors.grey),const SizedBox(width:5),Expanded(child:Text((data['address']??'Alamat pelanggan belum tersedia').toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12)))]),
+                          const SizedBox(height:5),
+                          Text(items.length.toString()+' item • '+_money(data['total']),style:const TextStyle(fontSize:12,color:Colors.black54)),
+                          const SizedBox(height:12),
+                          Row(children:[
+                            Expanded(child:OutlinedButton.icon(onPressed:_busy?null:()=>_decline(doc.id),icon:const Icon(Icons.close),label:const Text('Tolak'),style:OutlinedButton.styleFrom(foregroundColor:Colors.red))),
+                            const SizedBox(width:10),
+                            Expanded(child:FilledButton.icon(onPressed:_busy?null:()=>_accept(doc.id),icon:const Icon(Icons.check),label:const Text('Ambil pesanan'))),
+                          ]),
+                        ])));
+                      }).toList());
                     },
                   ),
                   const SizedBox(height:18),
@@ -8806,6 +8833,8 @@ class _KalaparOrderTrackingPageState extends State<KalaparOrderTrackingPage> {
   static const Color _softGreen=Color(0xFFEAF8EF);
   MapLibreMapController? _mapController;
   bool _mapStyleReady=false;
+  String _routeDistance='Menghitung rute…';
+  String _routeEta='';
 
   DateTime? _date(dynamic value) {
     if(value is Timestamp)return value.toDate();
@@ -8834,29 +8863,66 @@ class _KalaparOrderTrackingPageState extends State<KalaparOrderTrackingPage> {
   Future<void> _addMapMarkers(Map<String,dynamic> order,Map<String,dynamic> location) async {
     final c=_mapController;
     if(!_mapStyleReady||c==null)return;
+    final lat=(location['latitude'] as num?)?.toDouble();
+    final lon=(location['longitude'] as num?)?.toDouble();
+    final destLat=(order['latitude'] as num?)?.toDouble();
+    final destLon=(order['longitude'] as num?)?.toDouble();
     try {
       await c.clearCircles();
-      final lat=(location['latitude'] as num?)?.toDouble();
-      final lon=(location['longitude'] as num?)?.toDouble();
-      final destLat=(order['latitude'] as num?)?.toDouble();
-      final destLon=(order['longitude'] as num?)?.toDouble();
-      if(lat!=null&&lon!=null)await c.addCircle(CircleOptions(
-        geometry:LatLng(lat,lon),circleRadius:10,circleColor:'#079B50',
-        circleStrokeColor:'#FFFFFF',circleStrokeWidth:3,circleOpacity:1));
-      if(destLat!=null&&destLon!=null)await c.addCircle(CircleOptions(
-        geometry:LatLng(destLat,destLon),circleRadius:9,circleColor:'#E65363',
-        circleStrokeColor:'#FFFFFF',circleStrokeWidth:3,circleOpacity:1));
+      await c.clearLines();
+      await c.clearSymbols();
+      if(lat!=null&&lon!=null){
+        await c.addCircle(CircleOptions(geometry:LatLng(lat,lon),circleRadius:34,circleColor:'#079B50',circleOpacity:.16,circleStrokeWidth:0));
+        await c.addCircle(CircleOptions(geometry:LatLng(lat,lon),circleRadius:12,circleColor:'#079B50',circleStrokeColor:'#FFFFFF',circleStrokeWidth:3,circleOpacity:1));
+        await c.addSymbol(SymbolOptions(geometry:LatLng(lat,lon),textField:'🏍',textSize:25,textAllowOverlap:true,textIgnorePlacement:true));
+      }
+      if(destLat!=null&&destLon!=null){
+        await c.addCircle(CircleOptions(geometry:LatLng(destLat,destLon),circleRadius:13,circleColor:'#079B50',circleStrokeColor:'#FFFFFF',circleStrokeWidth:4,circleOpacity:1));
+        await c.addSymbol(SymbolOptions(geometry:LatLng(destLat,destLon),textField:'🍴',textSize:19,textAllowOverlap:true,textIgnorePlacement:true));
+      }
+      if(lat!=null&&lon!=null&&destLat!=null&&destLon!=null){
+        try{
+          final uri=Uri.parse('https://router.project-osrm.org/route/v1/driving/$lon,$lat;$destLon,$destLat?overview=full&geometries=geojson');
+          final response=await http.get(uri).timeout(const Duration(seconds:12));
+          if(response.statusCode==200){
+            final data=jsonDecode(response.body) as Map<String,dynamic>;
+            final routes=(data['routes'] as List?)??[];
+            if(routes.isNotEmpty){
+              final route=Map<String,dynamic>.from(routes.first as Map);
+              final geometry=Map<String,dynamic>.from(route['geometry'] as Map);
+              final coords=(geometry['coordinates'] as List).map((point){
+                final pair=point as List;
+                return LatLng((pair[1] as num).toDouble(),(pair[0] as num).toDouble());
+              }).toList();
+              if(coords.length>1)await c.addLine(LineOptions(geometry:coords,lineColor:'#079B50',lineWidth:5,lineOpacity:.9));
+              final km=((route['distance'] as num?)?.toDouble()??0)/1000;
+              final mins=(((route['duration'] as num?)?.toDouble()??0)/60).ceil();
+              if(mounted)setState(()=>_routeDistance=km<1?(km*1000).round().toString()+' m':km.toStringAsFixed(1).replaceAll('.',',')+' km');
+              if(mounted)setState(()=>_routeEta=mins.toString()+' mnt');
+            }
+          }
+        }catch(_){
+          final meters=Geolocator.distanceBetween(lat,lon,destLat,destLon);
+          final km=meters/1000;
+          if(mounted)setState(()=>_routeDistance=km<1?meters.round().toString()+' m':km.toStringAsFixed(1)+' km');
+          if(mounted)setState(()=>_routeEta='Estimasi');
+          await c.addLine(LineOptions(geometry:[LatLng(lat,lon),LatLng(destLat,destLon)],lineColor:'#079B50',lineWidth:4,lineOpacity:.65));
+        }
+      }
     } catch (_) {}
   }
   Future<void> _openPhone(String phone) async {
     final clean=phone.replaceAll(RegExp(r'[^0-9+]'),'');
     if(clean.isNotEmpty)await launchUrl(Uri(scheme:'tel',path:clean));
   }
-  Future<void> _openChat(String phone) async {
-    var clean=phone.replaceAll(RegExp(r'[^0-9]'),'');
-    if(clean.startsWith('0'))clean='62'+clean.substring(1);
-    if(clean.isEmpty)return;
-    await launchUrl(Uri.parse('https://wa.me/'+clean+'?text='+Uri.encodeComponent('Halo, saya ingin menanyakan pesanan Kalbar Kite.')),mode:LaunchMode.externalApplication);
+  void _openCourierChat(Map<String,dynamic> order) {
+    final uid=(order['courierUid']??'').toString();
+    if(uid.isEmpty)return;
+    Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatThreadPage(
+      peerUid:uid,
+      initialProfile:{'name':order['courierName']??'Kurir','displayName':order['courierName']??'Kurir','avatarUrl':order['courierPhotoUrl']??''},
+      courierContact:true,courierOrderId:widget.orderId,
+    )));
   }
   Widget _sectionTitle(String title)=>Padding(
     padding:const EdgeInsets.fromLTRB(2,18,2,10),
@@ -8912,57 +8978,48 @@ class _KalaparOrderTrackingPageState extends State<KalaparOrderTrackingPage> {
           Icon(Icons.wifi_tethering,color:Colors.white,size:16),SizedBox(width:6),
           Text('LIVE TRACKING',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:12))
         ]))),
-      Positioned(left:12,bottom:12,right:12,child:Container(
-        padding:const EdgeInsets.all(10),
-        decoration:BoxDecoration(color:Colors.white.withOpacity(.95),borderRadius:BorderRadius.circular(12)),
-        child:Row(children:[
-          const Icon(Icons.two_wheeler,color:_green,size:19),const SizedBox(width:7),
-          Expanded(child:Text(hasCourier?'Lokasi kurir diperbarui '+_time(location['updatedAt']):'Menunggu kurir membagikan GPS',
-            style:const TextStyle(fontSize:12,fontWeight:FontWeight.w700))),
-          if(hasDestination)const Icon(Icons.home_filled,color:Color(0xFFE45B66),size:18),
+      Positioned(left:12,bottom:12,child:Container(
+        padding:const EdgeInsets.symmetric(horizontal:13,vertical:9),
+        decoration:BoxDecoration(color:Colors.white.withOpacity(.97),borderRadius:BorderRadius.circular(28),border:Border.all(color:const Color(0xFFBDE6CE))),
+        child:Row(mainAxisSize:MainAxisSize.min,children:[
+          const Icon(Icons.two_wheeler,color:_green,size:20),const SizedBox(width:8),
+          Text(hasCourier?'$_routeDistance${_routeEta.isNotEmpty?' • $_routeEta':''}':'Menunggu GPS',
+            style:const TextStyle(fontSize:13,fontWeight:FontWeight.w900,color:_green)),
         ]))),
     ])));
   }
   Widget _courierCard(Map<String,dynamic> order) {
     final uid=(order['courierUid']??'').toString();
     final phone=(order['courierPhone']??'').toString();
-    final profileFuture=uid.isEmpty?null:_db.collection('public_profiles').doc(uid).get();
+    final name=(order['courierName']??'Kurir Kalbar Kite').toString();
+    final avatar=(order['courierPhotoUrl']??'').toString();
     final reviewFuture=uid.isEmpty?null:_db.collection('kalapar_courier_reviews').where('courierUid',isEqualTo:uid).limit(100).get();
-    return FutureBuilder<DocumentSnapshot<Map<String,dynamic>>>(
-      future:profileFuture,
-      builder:(context,profileSnap){
-        final profile=profileSnap.data?.data()??<String,dynamic>{};
-        final name=(order['courierName']??profile['displayName']??profile['name']??'Kurir').toString();
-        final avatar=(profile['avatarUrl']??profile['photoURL']??profile['photoUrl']??order['courierPhotoUrl']??'').toString();
-        return FutureBuilder<QuerySnapshot<Map<String,dynamic>>>(
-          future:reviewFuture,
-          builder:(context,reviewSnap){
-            final reviews=reviewSnap.data?.docs.where((d)=>d.data()['isHidden']!=true).toList()??[];
-            final ratings=reviews.map((d)=>(d.data()['rating'] as num?)?.toDouble()??0).where((x)=>x>0).toList();
-            final average=ratings.isEmpty?null:ratings.reduce((a,b)=>a+b)/ratings.length;
-            return Container(padding:const EdgeInsets.all(14),
-              decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(20),border:Border.all(color:const Color(0xFFE5ECE7))),
-              child:Row(children:[
-                CircleAvatar(radius:29,backgroundColor:_softGreen,
-                  backgroundImage:avatar.startsWith('http')?NetworkImage(avatar):null,
-                  child:avatar.startsWith('http')?null:const Icon(Icons.person,color:_green,size:30)),
-                const SizedBox(width:12),
-                Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                  Text(name,style:const TextStyle(fontSize:16,fontWeight:FontWeight.w900)),
-                  const SizedBox(height:4),
-                  Row(children:[
-                    const Icon(Icons.star,color:Color(0xFFFFB800),size:17),
-                    Text(average==null?'Belum ada ulasan':' '+average.toStringAsFixed(1)+' ('+ratings.length.toString()+' ulasan)',
-                      style:const TextStyle(fontSize:12,fontWeight:FontWeight.w700)),
-                  ]),
-                  if(phone.isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),child:Text(phone,style:const TextStyle(fontSize:12,color:Colors.black54))),
-                ])),
-                if(phone.isNotEmpty)...[
-                  IconButton.filledTonal(onPressed:()=>_openChat(phone),tooltip:'Chat WhatsApp',icon:const Icon(Icons.chat_bubble_outline,color:_green)),
-                  IconButton.filledTonal(onPressed:()=>_openPhone(phone),tooltip:'Telepon',icon:const Icon(Icons.call,color:_green)),
-                ],
-              ]));
-          });
+    return FutureBuilder<QuerySnapshot<Map<String,dynamic>>>(
+      future:reviewFuture,
+      builder:(context,reviewSnap){
+        final reviews=reviewSnap.data?.docs.where((d)=>d.data()['isHidden']!=true).toList()??[];
+        final ratings=reviews.map((d)=>(d.data()['rating'] as num?)?.toDouble()??0).where((x)=>x>0).toList();
+        final average=ratings.isEmpty?null:ratings.reduce((a,b)=>a+b)/ratings.length;
+        return Container(padding:const EdgeInsets.all(14),
+          decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(20),border:Border.all(color:const Color(0xFFE5ECE7))),
+          child:Row(children:[
+            CircleAvatar(radius:32,backgroundColor:_softGreen,
+              backgroundImage:avatar.startsWith('http')?NetworkImage(avatar):null,
+              child:avatar.startsWith('http')?null:const Icon(Icons.person,color:_green,size:30)),
+            const SizedBox(width:12),
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(name,style:const TextStyle(fontSize:16,fontWeight:FontWeight.w900)),
+              const SizedBox(height:3),
+              Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:3),decoration:BoxDecoration(color:_softGreen,borderRadius:BorderRadius.circular(20)),child:const Text('Mitra kurir',style:TextStyle(fontSize:10,fontWeight:FontWeight.w800,color:_green))),
+              const SizedBox(height:4),
+              Row(children:[const Icon(Icons.star,color:Color(0xFFFFB800),size:17),
+                Text(average==null?'Belum ada ulasan':' '+average.toStringAsFixed(1)+' ('+ratings.length.toString()+' ulasan)',style:const TextStyle(fontSize:12,fontWeight:FontWeight.w700))]),
+            ])),
+            FilledButton.tonalIcon(onPressed:uid.isEmpty?null:()=>_openCourierChat(order),
+              icon:const Icon(Icons.chat_bubble_outline),label:const Text('Chat kurir'),
+              style:FilledButton.styleFrom(foregroundColor:_green,backgroundColor:_softGreen)),
+            if(phone.isNotEmpty)IconButton(onPressed:()=>_openPhone(phone),tooltip:'Telepon kurir',icon:const Icon(Icons.call,color:_green)),
+          ]));
       });
   }
   Widget _productList(Map<String,dynamic> order) {
@@ -9025,8 +9082,6 @@ class _KalaparOrderTrackingPageState extends State<KalaparOrderTrackingPage> {
           final times=[order['createdAt'],order['acceptedAt'],order['pickedUpAt'],order['onDeliveryAt'],order['completedAt']];
           const descriptions=['Pesanan diterima','Toko menyiapkan pesanan','Kurir mengambil pesanan','Kurir menuju alamatmu','Pesanan selesai'];
           final statusText=status=='pending'?'Mencari kurir':status=='accepted'?'Pesanan sedang diproses':status=='picked_up'?'Pesanan sudah diambil kurir':status=='on_delivery'?'Pesananmu sedang diantar':status=='completed'?'Pesanan selesai':'Status pesanan diperbarui';
-          final lat=(location['latitude'] as num?)?.toDouble();
-          final lon=(location['longitude'] as num?)?.toDouble();
           return ListView(padding:const EdgeInsets.fromLTRB(14,8,14,28),children:[
             _trackingMap(order,location),
             const SizedBox(height:13),
@@ -9048,15 +9103,6 @@ class _KalaparOrderTrackingPageState extends State<KalaparOrderTrackingPage> {
             if((order['courierUid']??'').toString().isNotEmpty)...[
               _sectionTitle('Kurir kamu'),_courierCard(order),
             ],
-            _sectionTitle('Lokasi kurir (real-time)'),
-            Container(padding:const EdgeInsets.all(14),
-              decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFFE5ECE7))),
-              child:Row(children:[
-                const Icon(Icons.my_location,color:_green,size:23),const SizedBox(width:10),
-                Expanded(child:Text(lat!=null&&lon!=null?lat.toStringAsFixed(6)+', '+lon.toStringAsFixed(6):'Lokasi akan muncul saat kurir membagikan GPS.',
-                  style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600))),
-                if(lat!=null&&lon!=null)TextButton(onPressed:()=>launchUrl(Uri.parse('https://www.openstreetmap.org/?mlat='+lat.toString()+'&mlon='+lon.toString()+'#map=16/'+lat.toString()+'/'+lon.toString()),mode:LaunchMode.externalApplication),child:const Text('Buka peta'))
-              ])),
             _sectionTitle('Alamat pengantaran'),
             Container(padding:const EdgeInsets.all(14),
               decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFFE5ECE7))),
