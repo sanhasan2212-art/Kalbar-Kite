@@ -8871,6 +8871,8 @@ class _KalaparOrderTrackingPageState extends State<KalaparOrderTrackingPage> {
   bool _mapStyleReady=false;
   String _routeDistance='Menghitung rute…';
   String _routeEta='';
+  String _lastRenderedMapDataKey='';
+  List<int>? _courierPhotoBytes;
 
   DateTime? _date(dynamic value) {
     if(value is Timestamp)return value.toDate();
@@ -8914,9 +8916,9 @@ class _KalaparOrderTrackingPageState extends State<KalaparOrderTrackingPage> {
         var photoMarkerAdded=false;
         if(courierPhoto.startsWith('https://')){
           try{
-            final photoResponse=await http.get(Uri.parse(courierPhoto)).timeout(const Duration(seconds:8));
-            if(photoResponse.statusCode==200&&photoResponse.bodyBytes.isNotEmpty){
-              await c.addImage('kalbar-courier-photo',photoResponse.bodyBytes);
+            _courierPhotoBytes ??= (await http.get(Uri.parse(courierPhoto)).timeout(const Duration(seconds:8))).bodyBytes;
+            if(_courierPhotoBytes!.isNotEmpty){
+              await c.addImage('kalbar-courier-photo',Uint8List.fromList(_courierPhotoBytes!));
               await c.addSymbol(SymbolOptions(geometry:LatLng(lat,lon),iconImage:'kalbar-courier-photo',
                 iconSize:.34,iconAnchor:'bottom'));
               photoMarkerAdded=true;
@@ -9014,7 +9016,7 @@ class _KalaparOrderTrackingPageState extends State<KalaparOrderTrackingPage> {
       :hasDestination?LatLng(dlat!,dlon!):const LatLng(0.0009,109.3224);
     return ClipRRect(borderRadius:BorderRadius.circular(22),child:SizedBox(height:265,child:Stack(children:[
       MapLibreMap(
-        key:ValueKey('track-'+(lat?.toString()??'x')+'-'+(lon?.toString()??'x')+'-'+(dlat?.toString()??'x')),
+        key:ValueKey('track-'+widget.orderId),
         styleString:'https://tiles.openfreemap.org/styles/liberty',
         initialCameraPosition:CameraPosition(target:center,zoom:hasCourier&&hasDestination?12.8:hasCourier||hasDestination?14:7.5),
         compassEnabled:false,rotateGesturesEnabled:false,tiltGesturesEnabled:false,myLocationEnabled:false,
@@ -9132,6 +9134,11 @@ class _KalaparOrderTrackingPageState extends State<KalaparOrderTrackingPage> {
           final times=[order['createdAt'],order['acceptedAt'],order['pickedUpAt'],order['onDeliveryAt'],order['completedAt']];
           const descriptions=['Pesanan diterima','Toko menyiapkan pesanan','Kurir mengambil pesanan','Kurir menuju alamatmu','Pesanan selesai'];
           final statusText=status=='pending'?'Mencari kurir':status=='accepted'?'Pesanan sedang diproses':status=='picked_up'?'Pesanan sudah diambil kurir':status=='on_delivery'?'Pesananmu sedang diantar':status=='completed'?'Pesanan selesai':'Status pesanan diperbarui';
+          final mapDataKey='${location['latitude']}-${location['longitude']}-${order['latitude']}-${order['longitude']}-${order['courierPhotoUrl']}';
+          if(_mapStyleReady&&mapDataKey!=_lastRenderedMapDataKey){
+            _lastRenderedMapDataKey=mapDataKey;
+            WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)_addMapMarkers(order,location);});
+          }
           return ListView(padding:const EdgeInsets.fromLTRB(14,8,14,28),children:[
             _trackingMap(order,location),
             const SizedBox(height:13),
