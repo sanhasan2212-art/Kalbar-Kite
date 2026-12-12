@@ -168,13 +168,17 @@ if(path==="kalapar-courier-accept"&&method==="POST"){
   if(!orderId)throw Object.assign(Error("ID pesanan wajib diisi."),{status:400});
   const profile=await getDoc(project,access,"profiles",actor.uid)||{};
   if(profile.courierStatus!=="active"||profile.courierAvailability!==true)throw Object.assign(Error("Aktifkan status siap menerima pesanan terlebih dahulu."),{status:403});
+  const applicationId=String(profile.courierApplicationId||"");
+  const application=applicationId?await getDoc(project,access,"courier_applications",applicationId)||{}:{};
+  const registeredCourierName=String(application.name||profile.courierApplicationName||profile.courierName||"Kurir");
+  const registeredCourierPhoto=String(application.courierPhotoUrl||profile.courierPhotoUrl||"");
   const order=await getDoc(project,access,"kalapar_orders",orderId);
   const declined=Array.isArray(order?.declinedByUids)?order.declinedByUids:[];
   if(!order||order.status!=="pending"||order.courierUid||declined.includes(actor.uid))throw Object.assign(Error("Pesanan sudah diambil atau tidak tersedia."),{status:409});
   const activeOrders=await query(project,access,"kalapar_orders","courierUid",actor.uid,100);
   if(activeOrders.some(row=>["accepted","picked_up","on_delivery"].includes(String(row.data.status||""))))throw Object.assign(Error("Selesaikan pengantaran yang sedang berjalan sebelum menerima pesanan baru."),{status:409});
   const now=new Date().toISOString();
-  await writeDoc(project,access,"kalapar_orders",orderId,{...order,courierUid:actor.uid,courierName:String(profile.courierApplicationName||profile.courierName||"Kurir"),courierPhotoUrl:String(profile.courierPhotoUrl||""),courierPhone:String(profile.courierPhone||profile.phone||""),status:"accepted",acceptedAt:now,updatedAt:now});
+  await writeDoc(project,access,"kalapar_orders",orderId,{...order,courierUid:actor.uid,courierName:registeredCourierName,courierPhotoUrl:registeredCourierPhoto,courierPhone:String(profile.courierPhone||profile.phone||""),status:"accepted",acceptedAt:now,updatedAt:now});
   return json({ok:true,orderId,status:"accepted"});
 }
 if(path==="kalapar-courier-decline"&&method==="POST"){
