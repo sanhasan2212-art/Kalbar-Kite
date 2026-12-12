@@ -50,6 +50,17 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/blood_posts/$(postId)).data.ownerUid != request.auth.uid;
     }
 
+    function validCourierContactForChat(orderId, participants) {
+      return orderId is string
+        && participants is list
+        && participants.size() == 2
+        && request.auth.uid in participants
+        && exists(/databases/$(database)/documents/kalapar_orders/$(orderId))
+        && get(/databases/$(database)/documents/kalapar_orders/$(orderId)).data.courierUid in participants
+        && get(/databases/$(database)/documents/kalapar_orders/$(orderId)).data.customerUid in participants
+        && get(/databases/$(database)/documents/kalapar_orders/$(orderId)).data.status in ['accepted', 'picked_up', 'on_delivery', 'completed'];
+    }
+
     function chatPeer(chatData) {
       return chatData.participants[0] == request.auth.uid
         ? chatData.participants[1]
@@ -329,6 +340,12 @@ service cloud.firestore {
           )
           ||
           (
+            request.resource.data.requestType == 'courier_contact'
+            && request.resource.data.courierOrderId is string
+            && validCourierContactForChat(request.resource.data.courierOrderId, request.resource.data.participants)
+          )
+          ||
+          (
             request.resource.data.requestType == 'story_reaction'
             && request.resource.data.storyId is string
             && exists(/databases/$(database)/documents/stories/$(request.resource.data.storyId))
@@ -370,6 +387,12 @@ service cloud.firestore {
                 request.resource.data.requestType == 'donor_contact'
                 && request.resource.data.donorPostId is string
                 && validDonorContactForChat(request.resource.data.donorPostId, resource.data.participants)
+              )
+              ||
+              (
+                request.resource.data.requestType == 'courier_contact'
+                && request.resource.data.courierOrderId is string
+                && validCourierContactForChat(request.resource.data.courierOrderId, resource.data.participants)
               )
               ||
               (
@@ -439,6 +462,13 @@ service cloud.firestore {
                   get(/databases/$(database)/documents/chats/$(chatId)).data.requestType == 'donor_contact'
                   && validDonorContactForChat(
                     get(/databases/$(database)/documents/chats/$(chatId)).data.donorPostId,
+                    get(/databases/$(database)/documents/chats/$(chatId)).data.participants
+                  )
+                )
+                || (
+                  get(/databases/$(database)/documents/chats/$(chatId)).data.requestType == 'courier_contact'
+                  && validCourierContactForChat(
+                    get(/databases/$(database)/documents/chats/$(chatId)).data.courierOrderId,
                     get(/databases/$(database)/documents/chats/$(chatId)).data.participants
                   )
                 )
