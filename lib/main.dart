@@ -19,6 +19,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
+import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:video_player/video_player.dart';
@@ -8719,6 +8720,7 @@ class _KalaparCourierDashboardPageState extends State<KalaparCourierDashboardPag
       }
       final position = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
       await _post('kalapar-courier-location', {'orderId':orderId,'latitude':position.latitude,'longitude':position.longitude,'heading':position.heading,'speed':position.speed});
+      await _startLiveLocation(orderId);
       if (mounted) setState(() => _error = null);
     } catch (e) { if (mounted) setState(() => _error = e.toString()); }
     finally { if (mounted) setState(() => _busy = false); }
@@ -8873,6 +8875,7 @@ class _KalaparOrderTrackingPageState extends State<KalaparOrderTrackingPage> {
   String _routeEta='';
   String _lastRenderedMapDataKey='';
   List<int>? _courierPhotoBytes;
+  bool _courierImageAdded=false;
 
   DateTime? _date(dynamic value) {
     if(value is Timestamp)return value.toDate();
@@ -8918,7 +8921,10 @@ class _KalaparOrderTrackingPageState extends State<KalaparOrderTrackingPage> {
           try{
             _courierPhotoBytes ??= (await http.get(Uri.parse(courierPhoto)).timeout(const Duration(seconds:8))).bodyBytes;
             if(_courierPhotoBytes!.isNotEmpty){
-              await c.addImage('kalbar-courier-photo',Uint8List.fromList(_courierPhotoBytes!));
+              if(!_courierImageAdded){
+                await c.addImage('kalbar-courier-photo',Uint8List.fromList(_courierPhotoBytes!));
+                _courierImageAdded=true;
+              }
               await c.addSymbol(SymbolOptions(geometry:LatLng(lat,lon),iconImage:'kalbar-courier-photo',
                 iconSize:.34,iconAnchor:'bottom'));
               photoMarkerAdded=true;
