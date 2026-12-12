@@ -628,6 +628,10 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
           ...publicData,
           'uid': widget.peerUid,
           if (avatar.isNotEmpty) 'avatarUrl': avatar,
+          if (_courierContactChat && (widget.initialProfile['name'] ?? '').toString().isNotEmpty)
+            'name': widget.initialProfile['name'],
+          if (_courierContactChat && (widget.initialProfile['avatarUrl'] ?? '').toString().isNotEmpty)
+            'avatarUrl': widget.initialProfile['avatarUrl'],
         };
         _friend = ownFollow.exists && reverseFollow.exists;
         if (chatData['requestType'] == 'donor_contact') {
