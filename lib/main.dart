@@ -8932,7 +8932,7 @@ class _KalaparOrderTrackingPageState extends State<KalaparOrderTrackingPage> {
           }catch(_){}
         }
         if(!photoMarkerAdded)await c.addSymbol(SymbolOptions(geometry:LatLng(lat,lon),textField:'🏍',
-          textSize:25,textAllowOverlap:true,textIgnorePlacement:true));
+          textSize:25));
       }
       if(destLat!=null&&destLon!=null){
         await c.addCircle(CircleOptions(geometry:LatLng(destLat,destLon),circleRadius:13,circleColor:'#079B50',circleStrokeColor:'#FFFFFF',circleStrokeWidth:4,circleOpacity:1));
