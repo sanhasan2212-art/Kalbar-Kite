@@ -8668,6 +8668,8 @@ class _KalaparCourierDashboardPageState extends State<KalaparCourierDashboardPag
   late final FirebaseFirestore _db = FirebaseFirestore.instance;
   bool _busy = false;
   String? _error;
+  StreamSubscription<Position>? _liveLocationSub;
+  String? _trackingOrderId;
 
   Future<Map<String,dynamic>> _post(String path, Map<String,dynamic> data) async {
     final user = _auth.currentUser;
@@ -8723,9 +8725,43 @@ class _KalaparCourierDashboardPageState extends State<KalaparCourierDashboardPag
   }
   Future<void> _updateOrder(String id, String status) async {
     setState(() => _busy = true);
-    try { await _post('kalapar-courier-update-order', {'orderId':id,'status':status}); }
-    catch (e) { if (mounted) setState(() => _error = e.toString()); }
+    try {
+      await _post('kalapar-courier-update-order', {'orderId':id,'status':status});
+      if(status=='on_delivery')await _startLiveLocation(id);
+      if(status=='completed')await _stopLiveLocation();
+      if(mounted)setState(()=>_error=null);
+    } catch (e) { if (mounted) setState(() => _error = e.toString()); }
     finally { if (mounted) setState(() => _busy = false); }
+  }
+  Future<void> _startLiveLocation(String orderId) async {
+    if(_trackingOrderId==orderId&&_liveLocationSub!=null)return;
+    await _stopLiveLocation();
+    final service=await Geolocator.isLocationServiceEnabled();
+    if(!service)throw Exception('Aktifkan GPS agar lokasi pengantaran dapat diperbarui.');
+    var permission=await Geolocator.checkPermission();
+    if(permission==LocationPermission.denied)permission=await Geolocator.requestPermission();
+    if(permission==LocationPermission.denied||permission==LocationPermission.deniedForever)
+      throw Exception('Izin lokasi diperlukan selama pengantaran.');
+    _trackingOrderId=orderId;
+    _liveLocationSub=Geolocator.getPositionStream(locationSettings:const LocationSettings(
+      accuracy:LocationAccuracy.high,distanceFilter:8)).listen((position)async{
+        try{
+          await _post('kalapar-courier-location',{
+            'orderId':orderId,'latitude':position.latitude,'longitude':position.longitude,
+            'heading':position.heading,'speed':position.speed,
+          });
+        }catch(e){if(mounted)setState(()=>_error='Lokasi live gagal diperbarui: $e');}
+      },onError:(error){if(mounted)setState(()=>_error='GPS bermasalah: $error');});
+  }
+  Future<void> _stopLiveLocation() async {
+    await _liveLocationSub?.cancel();
+    _liveLocationSub=null;
+    _trackingOrderId=null;
+  }
+  @override
+  void dispose(){
+    _liveLocationSub?.cancel();
+    super.dispose();
   }
   String _money(dynamic value) => 'Rp ${(value as num?)?.toInt() ?? 0}';
   @override
@@ -8874,7 +8910,21 @@ class _KalaparOrderTrackingPageState extends State<KalaparOrderTrackingPage> {
       if(lat!=null&&lon!=null){
         await c.addCircle(CircleOptions(geometry:LatLng(lat,lon),circleRadius:34,circleColor:'#079B50',circleOpacity:.16,circleStrokeWidth:0));
         await c.addCircle(CircleOptions(geometry:LatLng(lat,lon),circleRadius:12,circleColor:'#079B50',circleStrokeColor:'#FFFFFF',circleStrokeWidth:3,circleOpacity:1));
-        await c.addSymbol(SymbolOptions(geometry:LatLng(lat,lon),textField:'🏍',textSize:25,textAllowOverlap:true,textIgnorePlacement:true));
+        final courierPhoto=(order['courierPhotoUrl']??'').toString();
+        var photoMarkerAdded=false;
+        if(courierPhoto.startsWith('https://')){
+          try{
+            final photoResponse=await http.get(Uri.parse(courierPhoto)).timeout(const Duration(seconds:8));
+            if(photoResponse.statusCode==200&&photoResponse.bodyBytes.isNotEmpty){
+              await c.addImage('kalbar-courier-photo',photoResponse.bodyBytes);
+              await c.addSymbol(SymbolOptions(geometry:LatLng(lat,lon),iconImage:'kalbar-courier-photo',
+                iconSize:.34,iconAnchor:'bottom'));
+              photoMarkerAdded=true;
+            }
+          }catch(_){}
+        }
+        if(!photoMarkerAdded)await c.addSymbol(SymbolOptions(geometry:LatLng(lat,lon),textField:'🏍',
+          textSize:25,textAllowOverlap:true,textIgnorePlacement:true));
       }
       if(destLat!=null&&destLon!=null){
         await c.addCircle(CircleOptions(geometry:LatLng(destLat,destLon),circleRadius:13,circleColor:'#079B50',circleStrokeColor:'#FFFFFF',circleStrokeWidth:4,circleOpacity:1));
