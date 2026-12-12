@@ -372,6 +372,7 @@ service cloud.firestore {
               'lastSenderUid',
               'lastMessageRead',
               'requestType',
+              'courierOrderId',
               'storyId',
               'latestReplyId',
               'donorPostId'
