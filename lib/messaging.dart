@@ -550,7 +550,9 @@ class ChatThreadPage extends StatefulWidget {
   final Map<String, dynamic> initialProfile;
   final bool donorContact;
   final String donorPostId;
-  const ChatThreadPage({super.key, required this.peerUid, this.initialProfile = const {}, this.donorContact = false, this.donorPostId = ''});
+  final bool courierContact;
+  final String courierOrderId;
+  const ChatThreadPage({super.key, required this.peerUid, this.initialProfile = const {}, this.donorContact = false, this.donorPostId = '', this.courierContact = false, this.courierOrderId = ''});
   @override
   State<ChatThreadPage> createState() => _ChatThreadPageState();
 }
@@ -567,7 +569,9 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
   bool _friend = false;
   bool _donorContactChat = false;
   String _donorPostId = '';
-  bool get _canChat => _friend || _donorContactChat;
+  bool _courierContactChat = false;
+  String _courierOrderId = '';
+  bool get _canChat => _friend || _donorContactChat || _courierContactChat;
   bool _followingPeer = false;
   bool _checking = false;
   bool _sending = false;
@@ -584,6 +588,8 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     _friend = _peer['friend'] == true;
     _donorContactChat = widget.donorContact;
     _donorPostId = widget.donorPostId;
+    _courierContactChat = widget.courierContact;
+    _courierOrderId = widget.courierOrderId;
     _checking = true;
     _wallpaper = Store.prefs?.getString('chat_wallpaper_$_chatId') ?? 'preset:0';
     _bubbleColorIndex = ((Store.prefs?.getInt('chat_bubble_$_chatId') ?? 0)
@@ -628,6 +634,10 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
           _donorContactChat = true;
           if (_donorPostId.isEmpty) _donorPostId = (chatData['donorPostId'] ?? '').toString();
         }
+        if (chatData['requestType'] == 'courier_contact') {
+          _courierContactChat = true;
+          if (_courierOrderId.isEmpty) _courierOrderId = (chatData['courierOrderId'] ?? '').toString();
+        }
         _followingPeer = ownFollow.exists;
         _checking = false;
       });
@@ -671,9 +681,11 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
   Future<void> _writeMessage(String type, {String text = '', String url = '', String fileName = '', Map<String, dynamic> extra = const {}, bool alreadySending = false}) async {
     if (!_canChat || _myUid.isEmpty || widget.peerUid.isEmpty || (_sending && !alreadySending)) return;
     if (!alreadySending) setState(() => _sending = true);
-    var stage = _donorContactChat ? 'memeriksa postingan donor' : 'memeriksa pertemanan';
+    var stage = _courierContactChat ? 'memeriksa pesanan kurir' : _donorContactChat ? 'memeriksa postingan donor' : 'memeriksa pertemanan';
     try {
-      if (_donorContactChat) {
+      if (_courierContactChat) {
+        if (_courierOrderId.isEmpty) throw Exception('ID pesanan kurir tidak ditemukan.');
+      } else if (_donorContactChat) {
         if (_donorPostId.isEmpty) throw Exception('Postingan donor tidak ditemukan. Buka chat dari tombol Hubungi pada daftar donor.');
       } else if (!await _areMutualFriends(_myUid, widget.peerUid)) {
         throw Exception('Chat hanya tersedia untuk anggota yang saling mengikuti.');
@@ -695,8 +707,9 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
         if (!existing.exists) 'participants': participants,
         if (!existing.exists) 'initiatedByUid': _myUid,
         if (!existing.exists) 'createdAt': FieldValue.serverTimestamp(),
-        'requestType': _donorContactChat ? 'donor_contact' : 'friend',
+        'requestType': _courierContactChat ? 'courier_contact' : _donorContactChat ? 'donor_contact' : 'friend',
         if (_donorContactChat) 'donorPostId': _donorPostId,
+        if (_courierContactChat) 'courierOrderId': _courierOrderId,
         'lastMessage': type == 'text' ? text : type == 'image' ? (text.trim().isEmpty ? '📷 Foto' : '📷 $text') :
           type == 'audio' ? '🎤 Pesan suara' : type == 'location' ? '📍 Lokasi' : '📎 $fileName',
         'lastSenderUid': _myUid,
